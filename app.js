@@ -1,4 +1,5 @@
 'use strict';
+if(window.top!==window.self){document.body.replaceChildren();throw Error('Open GUJI Studio directly')}
 const $=id=>document.getElementById(id);
 const all=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[<>"'&]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -118,9 +119,14 @@ const deviceList='https://github.com/dddealership-beep/guji-shorts-cloud/edit/ma
 const provider='https://zernio.com/dashboard/posts-all';
 const minutes=60000,dayMs=86400000,tz='Europe/Dublin';
 const localFmt=new Intl.DateTimeFormat('sv-SE',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-const local=d=>localFmt.format(new Date(d)).replace(',',''),today=()=>local(Date.now()).slice(0,10);
+function local(d){
+ const p=Object.fromEntries(localFmt.formatToParts(new Date(d)).map(v=>[v.type,v.value]));
+ return p.year+'-'+p.month+'-'+p.day+' '+p.hour+':'+p.minute;
+}
+const today=()=>local(Date.now()).slice(0,10);
 const dayAfter=(day,n)=>new Date(Date.parse(day+'T12:00Z')+dayMs*n).toISOString().slice(0,10);
-const dateLabel=s=>new Intl.DateTimeFormat('ka-GE',{timeZone:'UTC',day:'numeric',month:'long'}).format(new Date(s+'T12:00Z'));
+const monthNames=['იანვარი','თებერვალი','მარტი','აპრილი','მაისი','ივნისი','ივლისი','აგვისტო','სექტემბერი','ოქტომბერი','ნოემბერი','დეკემბერი'];
+const dateLabel=s=>Number(s.slice(8))+' '+monthNames[Number(s.slice(5,7))-1];
 function resolveTime(day,hhmm){
  const stamp=Date.parse(day+'T'+hhmm+'Z');
  const hits=[stamp,stamp-3600000].filter(x=>Number.isFinite(x)&&local(x)===day+' '+hhmm);
@@ -203,7 +209,7 @@ function track(){
 function shift(m,dir){let d=new Date(m+'-01T12:00Z');d.setUTCMonth(d.getUTCMonth()+dir);return d.toISOString().slice(0,7)}
 function showMonth(target,m,selected,change,select,compact=false){
  const d=new Date(m+'-01T12:00Z'),pad=(d.getUTCDay()+6)%7,total=new Date(Date.parse(shift(m,1)+'-01T12:00Z')-dayMs).getUTCDate();
- let title=new Intl.DateTimeFormat('ka-GE',{timeZone:'UTC',year:'numeric',month:'long'}).format(d);
+ let title=monthNames[d.getUTCMonth()]+' '+d.getUTCFullYear();
  target.innerHTML='<div class="calhead"><button class="square prev" aria-label="წინა თვე">'+icon('left')+'</button><strong>'+title+'</strong><button class="square forward" aria-label="შემდეგი თვე">'+icon('right')+'</button></div><div class="month">'+['ორ','სამ','ოთხ','ხუთ','პარ','შაბ','კვი'].map(x=>'<span>'+x+'</span>').join('')+'<span></span>'.repeat(pad)+'</div>';
  target.querySelector('.prev').onclick=()=>change(shift(m,-1));target.querySelector('.forward').onclick=()=>change(shift(m,1));
  const allEvents=events();
@@ -242,7 +248,7 @@ function plan(start=dayAfter(today(),1),draft=null){
  if(!connected){connect();return}
  const selected=draft?.dates||[start];let m=selected[0].slice(0,7);
  const stamp=local(Date.now()+60*minutes);
- const initTime=draft?.time||(start===today()?stamp.slice(-5):'18:00');
+ const initTime=draft?.time||(start===today()?(stamp.startsWith(today())?stamp.slice(-5):'23:59'):'18:00');
  modal('გამოქვეყნების დაგეგმვა','<div class="form"><p class="sub">აირჩიე 1–7 თარიღი. პირველ დღეს დაიდება მიმდინარე ვიდეო, დანარჩენ დღეებში კი ახალი პაზლები.</p><div id="smallCal" class="compact"></div><div class="row"><label>დუბლინის დრო<input type="time" id="time" value="'+initTime+'"></label><label>აუდიტორია<select id="kids"><option value="">აირჩიე…</option><option value="no">ზოგადი</option><option value="yes">ბავშვებისთვის</option></select></label></div><label>სათაური<input type="text" id="title" maxlength="100"></label><label>აღწერა<textarea id="desc" maxlength="3500" rows="3"></textarea></label><div class="msg" id="msg"></div><button id="review" class="hot fill">გადახედვა</button></div>','plan');
  $('title').value=draft?.title??current.meta.title;$('desc').value=draft?.description??current.meta.description;$('kids').value=draft?.kids||'';
  const refresh=()=>{
@@ -251,9 +257,11 @@ function plan(start=dayAfter(today(),1),draft=null){
    else if(selected.length<7)selected.push(day);else return msg('ერთ ჯერზე მაქსიმუმ 7 თარიღის არჩევა შეგიძლია.');
    msg('');selected.sort();refresh()
   },true);
+  $('dateSummary').textContent=selected.length?selected.map(dateLabel).join(' · '):'აირჩიე თარიღი';
   $('review').textContent='გადახედვა · '+selected.length+' ვიდეო';$('review').disabled=!selected.length
  };
- refresh();
+ const summary=document.createElement('p');summary.id='dateSummary';summary.className='sub';
+ $('smallCal').after(summary);refresh();
  $('review').onclick=()=>{
   try{
    const kids=$('kids').value,title=$('title').value.trim(),description=$('desc').value.trim(),time=$('time').value;
