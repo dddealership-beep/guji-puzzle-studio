@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f7fa">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://guji-shorts-cloud-production.up.railway.app; img-src 'self' data: blob:; media-src 'self' blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>GUJI Studio • პაზლის ვიდეოები</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="ui.css">
+<script defer src="reel.js"></script>
+<script defer src="export.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap top">
+ <a href="#studio" class="brand"><img src="mark.svg" width="36" height="36" alt=""><b>GUJI</b> Studio</a>
+ <nav><a href="#studio" id="navStudio"><i data-i="video"></i>სტუდია</a><a href="#calendar" id="navCal"><i data-i="cal"></i>კალენდარი</a></nav>
+ <button id="channel" class="outline"><i data-i="yt"></i><span id="channelLabel">YouTube-ის დაკავშირება</span><i data-i="chev"></i></button>
+</div></header>
+<main class="wrap">
+<section id="studio">
+ <div class="titlebar">
+  <div class="headline"><h1>პაზლის ვიდეო</h1><div class="meta"><span><i data-i="phone"></i>9:16</span><em></em><span><i data-i="clock"></i>60 წამი</span><em></em><span>3 პაზლი</span></div></div>
+  <div class="actions"><button id="download" class="outline"><i data-i="down"></i>ჩამოტვირთვა</button><button id="schedule" class="hot"><i data-i="cal"></i>დაგეგმვა</button></div>
+ </div>
+ <div class="workspace">
+  <section class="panel setup">
+   <h2><i data-i="tune"></i>პარამეტრები</h2>
+   <div class="setting"><h3>პაზლის ტიპი</h3>
+    <div class="modes" id="modes">
+     <button data-val="mix"><i data-i="mix"></i>შერეული</button>
+     <button data-val="eyes"><i data-i="eyes"></i>ვიზუალური</button>
+     <button data-val="math"><i data-i="math"></i>მათემატიკა</button>
+     <button data-val="odd"><i data-i="odd"></i>განსხვავება</button>
+    </div>
+   </div>
+   <div class="setting"><h3>ვიდეოს ენა</h3><div id="languages" class="segments"><button data-val="en">English</button><button data-val="ka">ქართული</button></div></div>
+   <div class="setting"><h3>ფერი</h3><div id="colors"></div></div>
+   <div class="setting"><label for="sound">ხმა</label><div class="select"><i data-i="note"></i><select id="sound"><option value="music">მუსიკა და ეფექტები</option><option value="fx">მხოლოდ ეფექტები</option><option value="off">უხმო</option></select><i data-i="chev"></i></div></div>
+   <button id="shuffle" class="dark fill"><i data-i="shuffle"></i>ახალი პაზლები</button>
+  </section>
+  <section class="viewer">
+   <div class="stage" id="stage">
+    <button id="expand" class="square" title="სრულ ეკრანზე" aria-label="სრულ ეკრანზე"><i data-i="expand"></i></button>
+    <canvas id="screen" width="720" height="1280" role="img" aria-label="ვიდეოს გადახედვა"></canvas>
+   </div>
+   <div class="transport">
+    <button id="play" class="play dark" title="გაშვება" aria-label="გაშვება"><i data-i="play"></i></button>
+    <span id="now">0:00</span><div class="line"><input id="seek" min="0" max="60" step=".05" value="0" type="range" aria-label="ვიდეოს დრო"><b></b><b></b><b></b></div><span class="end">1:00</span>
+    <button id="volume" class="square" title="ხმა" aria-label="ხმა"><i data-i="speaker"></i></button>
+   </div>
+  </section>
+  <aside>
+   <section class="panel cuts">
+    <h2><i data-i="film"></i>სცენები <span class="count">4</span></h2>
+    <div id="scenes"></div>
+    <button id="answers" class="link"><i data-i="eye"></i><span>პასუხების ნახვა</span></button>
+    <div id="solution" hidden></div>
+   </section>
+   <section class="panel next">
+    <div class="between"><h2><i data-i="yt"></i>YouTube Shorts</h2><button class="square" id="nextLink" aria-label="კალენდრის გახსნა"><i data-i="arrow"></i></button></div>
+    <div id="summary"></div>
+   </section>
+  </aside>
+ </div>
+</section>
+<section id="calendar" hidden>
+ <div class="titlebar"><div class="headline"><h1>კალენდარი</h1><div class="meta"><span><i data-i="clock"></i>დუბლინის დრო</span></div></div>
+  <div class="actions"><button class="outline" id="refresh"><i data-i="retry"></i>განახლება</button><button id="addPost" class="hot"><i data-i="plus"></i>ვიდეოს დაგეგმვა</button></div></div>
+ <div class="calendarGrid">
+  <section class="panel dates"><div id="largeCalendar"></div></section>
+  <section class="panel agenda"><h2>გამოქვეყნება</h2><div id="agenda"></div></section>
+ </div>
+</section>
+</main>
+<dialog id="modal"><div id="sheet"></div></dialog>
+<div id="toast" hidden role="status"></div>
+</body>
+</html>
