@@ -201,7 +201,7 @@ function draw(canvas){
   const time=Math.max(0,Math.min(v.duration-.001,t)),i=v.rounds.findIndex(q=>q.start<=time&&time<q.end),q=v.rounds[i],accent=q?[mint,sky,gold][q.level]:gold;
   g.setTransform(unit,0,0,unit,0,0);
   const grad=g.createLinearGradient(0,0,1900,1100);grad.addColorStop(0,['#1D2849','#143F42','#502941','#433361','#253B59','#453829'][v.skin||0]);grad.addColorStop(1,'#0D1124');rect(0,0,1920,1080,0,grad);
-  for(const [x,y,r] of [[1790,180,22],[44,694,14],[1880,496,11],[126,923,19],[1610,84,11],[287,71,11]])star(x,y,r,accent,4);
+  for(const [x,y,r] of [[1790,180,22],[44,694,14],[1880,496,11],[126,923,19],[1310,84,11],[408,71,11]])star(x,y,r,accent,4);
   label(handle,82,73,51,gold,300,'left');label(v.place||'PUZZLE  CLUB',1840,72,30,cream,450,'right');
   if(time<10){
    for(let j=0;j<3;j++){
@@ -209,7 +209,7 @@ function draw(canvas){
     rect(-113,-105,226,228,48,'#0C1126');rect(-113,-115,226,228,48,[mint,gold,sky][j]);
     if(j===0)star(0,0,74,ink);else label(j===1?'?':'7',0,0,153);g.restore()
    }
-   label(v.chapter||v.cfg.count+' puzzles. Three levels.',960,563,117,paper,1690);
+   label(typeof v.chapter==='string'?v.chapter:v.cfg.count+' puzzles. Three levels.',960,563,117,paper,1690);
    label(v.place?v.place+'   /   '+v.cfg.count+' puzzles':'Can you beat the clock?',960,705,85,gold);
    label(v.tip||'Pick A, B or C   •   One point per correct answer',960,870,45,cream,1560);
    rect(630,971,660,12,6,'#354467');rect(630,971,660*(time/10),12,6,mint);return

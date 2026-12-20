@@ -8,18 +8,18 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://guji-shorts-cloud-production.up.railway.app; img-src 'self' data: blob:; media-src 'self' blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>@Gujiai Studio • პაზლის ვიდეოები</title>
 <link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="ui.css?v=6">
-<script defer src="reel.js?v=6"></script>
+<link rel="stylesheet" href="ui.css?v=8">
+<script defer src="reel.js?v=8"></script>
 <script defer src="export.js"></script>
-<script defer src="long.js?v=6"></script>
-<script defer src="year.js?v=6"></script>
-<script defer src="year-panel.js?v=6"></script>
-<script defer src="app.js?v=6"></script>
+<script defer src="long.js?v=8"></script>
+<script defer src="year.js?v=8"></script>
+<script defer src="year-panel.js?v=8"></script>
+<script defer src="app.js?v=8"></script>
 </head>
 <body>
 <header><div class="wrap top">
  <a href="#studio" class="brand"><img src="mark.svg" width="36" height="36" alt=""><b>@Gujiai</b><span>Studio</span></a>
- <nav><a href="#studio" id="navStudio"><i data-i="video"></i>Shorts</a><a href="#long" id="navLong"><i data-i="film"></i>გრძელი ვიდეო</a><a id="navYear" href="#year">365 დღე</a><a href="#calendar" id="navCal"><i data-i="cal"></i>კალენდარი</a></nav>
+ <nav><a href="#studio" id="navStudio"><i data-i="video"></i>Shorts</a><a href="#long" id="navLong"><i data-i="film"></i>გრძელი ვიდეო</a><a id="navYear" href="#year">თვის გეგმა</a><a href="#calendar" id="navCal"><i data-i="cal"></i>კალენდარი</a></nav>
  <button id="channel" class="outline"><i data-i="yt"></i><span id="channelLabel">YouTube-ის დაკავშირება</span><i data-i="chev"></i></button>
 </div></header>
 <main class="wrap">
@@ -121,19 +121,19 @@
 </section>
 <section id="year" hidden>
  <div class="titlebar">
-  <div class="headline"><h1>წლიური გეგმა</h1><div class="meta"><span>1 095 Shorts</span><em></em><span>365 ეპიზოდი</span><em></em><span id="yPuzzles"></span></div></div>
-  <div class="actions"><button id="yJson" class="outline">დღის მასალა</button><button id="yCSV" class="hot"><i data-i="down"></i>წელი · CSV</button></div>
+  <div class="headline"><h1>თვის გეგმა</h1><div class="meta"><span>93 Shorts</span><em></em><span>31 ეპიზოდი</span><em></em><span id="yPuzzles"></span></div></div>
+  <div class="actions"><button id="yJson" class="outline">დღის მასალა</button><button id="yCSV" class="hot"><i data-i="down"></i>თვე · CSV</button></div>
  </div>
  <div class="year-layout">
   <section class="panel yeartools">
-   <div class="between"><strong id="yCount"></strong><small>დუბლინის დრო</small></div>
+   <div class="between"><strong id="yCount"></strong><small>ნიუ-იორკის დრო</small></div>
    <h2 id="yPlace" lang="en"></h2>
    <div class="row"><button class="outline" id="yPrev" aria-label="წინა დღე">‹</button><input id="yDate" type="date" aria-label="დღის არჩევა"><button id="yNext" class="outline" aria-label="შემდეგი დღე">›</button></div>
-   <input type="range" min="1" max="365" id="yDay" aria-label="დღე">
+   <input type="range" min="1" max="31" id="yDay" aria-label="დღე">
    <div id="ySlots"></div>
    <button id="yCalendar" class="outline fill"><i data-i="cal"></i>დღის კალენდარი</button>
    <div class="seasonBadge" id="yearState" role="status"></div>
-   <p class="sub" id="yPeriod"></p>
+   <p class="sub" id="yPeriod"></p><button id="shelf" class="outline">365 დღის არქივი</button>
   </section>
   <div class="yMain">
    <div class="viewer">
@@ -147,10 +147,10 @@
    </div>
   </div>
  </div>
- <p class="sub yFoot">აქ შეგიძლია გადახედო მთელი წლის მასალას. სერვერი მომდევნო 7 დღის ვიდეოებს ეტაპობრივად ამზადებს. დადასტურებული გამოქვეყნებები ჩანს კალენდარში.</p>
+ <p class="sub yFoot">გეგმა მოქმედებს 21 დეკემბრიდან 20 იანვრის ჩათვლით. შემდეგ ავტომატური გამოქვეყნება შეჩერდება. არქივში დარჩენილი ვიდეოები მხოლოდ გადასახედია.</p>
 </section>
 <section id="calendar" hidden>
- <div class="titlebar"><div class="headline"><h1>კალენდარი</h1><div class="meta"><span><i data-i="clock"></i>დუბლინის დრო</span></div></div>
+ <div class="titlebar"><div class="headline"><h1>კალენდარი</h1><div class="meta"><span><i data-i="clock"></i>ნიუ-იორკის დრო</span></div></div>
   <div class="actions"><button class="outline" id="refresh"><i data-i="retry"></i>განახლება</button><button id="addLong" class="outline"><i data-i="film"></i>გრძელი</button><button id="addPost" class="hot"><i data-i="plus"></i>Shorts</button></div></div>
  <div class="calendarGrid">
   <section class="panel dates"><div id="largeCalendar"></div><div class="seasonBadge" id="calendarState" role="status"></div></section>

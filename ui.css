@@ -161,3 +161,5 @@ dialog{background:#1b1c23}dialog::backdrop{background:#030408a8;backdrop-filter:
 .seasonBadge strong{font-weight:620}.seasonBadge:empty{display:none}.seasonBadge span{color:#c3c0c6;overflow-wrap:anywhere}
 .seasonBadge[data-state="active"] strong{color:#8fddc1}.seasonBadge[data-state="review"] strong{color:#ffab9d}
 #calendarState{margin-top:20px}#yCalendar{margin-top:3px}.seasonBadge[data-state="unknown"]{color:#aeabb7;border-color:#fff1;background:#fff03d04}
+
+#year,#long,#studio,#calendar{scroll-margin-top:114px}.seasonBadge[hidden]{display:none}.entry>small:not(.err){color:#b8b8c2;font-size:11px}

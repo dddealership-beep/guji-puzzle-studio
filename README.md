@@ -1,3 +1,2 @@
 # @Gujiai Studio
-
-Static GitHub Pages frontend with an annual plan in the #year tab. The annual catalog and preview run locally. Changing its preview dates does not schedule a post. The authenticated channel calendar shows provider records separately. Publish only these frontend files to Pages. The video renderer and credentials belong on the private service.
+The approved US edition runs from December 21, 2026 through January 20, 2027, Eastern time. The editor includes a full-year preview library. Only the month is approved. The calendar reads real provider statuses via the private server.

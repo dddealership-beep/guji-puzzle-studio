@@ -141,7 +141,7 @@ rebuild();
 const ORIGIN='https://dddealership-beep.github.io', BASE='https://guji-shorts-cloud-production.up.railway.app/studio/';
 const deviceList='https://github.com/dddealership-beep/guji-shorts-cloud/edit/main/devices.txt';
 const provider='https://zernio.com/dashboard/posts-all';
-const minutes=60000,dayMs=86400000,tz='Europe/Dublin';
+const minutes=60000,dayMs=86400000,tz='America/New_York';
 const localFmt=new Intl.DateTimeFormat('sv-SE',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function local(d){
  const p=Object.fromEntries(localFmt.formatToParts(new Date(d)).map(v=>[v.type,v.value]));
@@ -150,10 +150,11 @@ function local(d){
 const today=()=>local(Date.now()).slice(0,10);
 const dayAfter=(day,n)=>new Date(Date.parse(day+'T12:00Z')+dayMs*n).toISOString().slice(0,10);
 const monthNames=['იანვარი','თებერვალი','მარტი','აპრილი','მაისი','ივნისი','ივლისი','აგვისტო','სექტემბერი','ოქტომბერი','ნოემბერი','დეკემბერი'];
+const irish=t=>new Intl.DateTimeFormat('ka-GE',{timeZone:'Europe/Dublin',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(t));
 const dateLabel=s=>Number(s.slice(8))+' '+monthNames[Number(s.slice(5,7))-1];
 function resolveTime(day,hhmm){
  const stamp=Date.parse(day+'T'+hhmm+'Z');
- const hits=[stamp,stamp-3600000].filter(x=>Number.isFinite(x)&&local(x)===day+' '+hhmm);
+ const hits=[stamp+14400000,stamp+18000000].filter(x=>Number.isFinite(x)&&local(x)===day+' '+hhmm);
  if(hits.length!==1)throw Error('დრო საათის ცვლილებას ემთხვევა. აირჩიე სხვა საათი.');
  if(hits[0]<Date.now()+20*minutes)throw Error('აირჩიე დრო მინიმუმ 20 წუთის მარაგით.');
  return new Date(hits[0]).toISOString()
@@ -161,14 +162,14 @@ function resolveTime(day,hhmm){
 let token=storage.get('device',''),connected=false,handle='',busy=false,linkError='',remote=[],jobs=[],tracking,month=today().slice(0,7),chosen=today();
 let season=null;
 function seasonStatus(){
- const labels={active:'წლიური განრიგი ჩართულია',starting:'განრიგი იტვირთება',waiting:'დაწყების მოლოდინში',review:'გადაამოწმე Zernio',retry:'სერვერი ხელახლა შეამოწმებს კავშირს',paused:'განრიგი შეჩერებულია',complete:'წლიური პერიოდი დასრულდა'};
- const ok=connected&&season&&season.release===YearClub.release;
- const current=jobs.find(j=>j.at&&active(j)&&local(j.at).slice(0,10)>='2026-12-27');
- const detail=ok?(season.state==='review'?'ახალი ვიდეოების მომზადება შეჩერდა. შეამოწმე ბოლო პოსტები.':current?local(current.at)+' · '+statusText(current):season.through?'დადასტურებულია '+season.confirmed+' ვიდეო · ბოლო '+local(season.through):'შემდეგი 7 დღის ვიდეოებს სერვერი ამზადებს.'):'';
+ const labels={active:'თვის განრიგი ჩართულია',starting:'განრიგი იტვირთება',waiting:'დაწყების მოლოდინში',review:'გადაამოწმე Zernio',retry:'სერვერი ხელახლა შეამოწმებს კავშირს',paused:'განრიგი შეჩერებულია',complete:'თვის პერიოდი დასრულდა'};
+ const ok=connected&&season&&season.zone===tz&&season.release===YearClub.release;
+ const current=jobs.find(j=>j.at&&active(j)&&local(j.at).slice(0,10)>='2026-12-21');
+ const detail=ok?(season.state==='review'?'ახალი ვიდეოების მომზადება შეჩერდა. შეამოწმე ბოლო პოსტები.':current?season.confirmed+' დაგეგმილი · '+local(current.at)+' · '+statusText(current):season.through?'დადასტურებულია '+season.confirmed+' ვიდეო · ბოლო '+local(season.through):'განრიგი 20 იანვარს სრულდება.'):'';
  for(const key of ['yearState','calendarState']){
   const el=$(key);
   el.dataset.state=ok?season.state:'unknown';
-  el.innerHTML='<strong>'+esc(ok?labels[season.state]||'წლიური გეგმა':busy?'ვამოწმებ განრიგს…':connected?'სერვერის სტატუსი მიუწვდომელია':'სტატუსისთვის დააკავშირე არხი')+'</strong>'+(detail?'<span>'+esc(detail)+'</span>':'');
+  el.innerHTML='<strong>'+esc(ok?labels[season.state]||'თვის გეგმა':busy?'ვამოწმებ განრიგს…':connected?'სერვერის სტატუსი მიუწვდომელია':'სტატუსისთვის დააკავშირე არხი')+'</strong>'+(detail?'<span>'+esc(detail)+'</span>':'');
  }
 }
 $('yCalendar').onclick=()=>{
@@ -242,7 +243,16 @@ function track(){
  let checking=false;
  tracking=setInterval(async()=>{
   if(checking||!connected)return;checking=true;
-  try{const updates=await request('jobs');jobs=updates.jobs;season=updates.season||null;paintConnection();renderCalendar();if(!jobs.some(active)){clearInterval(tracking);await sync()}}
+  try{
+   const updates=await request('jobs'),previous=jobs;
+   jobs=updates.jobs;season=updates.season||null;
+   const changed=previous.some(p=>active(p)&&!jobs.some(j=>j.id===p.id));
+   paintConnection();renderCalendar();
+   if(changed||!jobs.some(active)){
+    clearInterval(tracking);
+    if(busy)track();else await sync()
+   }
+  }
   catch(e){notify(e.message);clearInterval(tracking)}
   finally{checking=false}
  },6000)
@@ -268,12 +278,12 @@ function renderCalendar(){
  const view=$('agenda');view.innerHTML='<h2>'+esc(dateLabel(chosen))+'</h2>';
  if(!connected){view.innerHTML+='<p class="sub">'+esc(busy?'ვანახლებ…':linkError||'არხის პოსტების სანახავად დააკავშირე YouTube.')+'</p><button class="outline fill" id="linkNow">'+icon('yt')+'დაკავშირება</button>';$('linkNow').onclick=connect;return}
  const list=events().filter(x=>local(x.at).startsWith(chosen));
- const entry=j=>'<div class="entry"><div class="between"><strong>'+esc(local(j.at).slice(5))+'</strong><span class="status '+(['failed','check'].includes(j.status)?'err':'')+'">'+esc(statusText(j))+'</span></div><div>'+esc(j.title)+'</div>'+(j.error?'<small class="err">'+esc(j.error)+'</small>':'')+'</div>';
+ const entry=j=>'<div class="entry"><div class="between"><strong>'+esc(local(j.at).slice(5))+'</strong><span class="status '+(['failed','check'].includes(j.status)?'err':'')+'">'+esc(statusText(j))+'</span></div><small>დუბლინი · '+esc(irish(j.at))+'</small><div>'+esc(j.title)+'</div>'+(j.error?'<small class="err">'+esc(j.error)+'</small>':'')+'</div>';
  const planned=season&&chosen>=season.start&&chosen<=season.end&&chosen>=today()&&['active','starting','waiting','retry'].includes(season.state);
  view.innerHTML+=busy?'<p class="sub">ვანახლებ…</p>':list.length?list.map(entry).join(''):planned?'':'<p class="sub">ამ დღეს ვიდეო არ არის დაგეგმილი.</p>';
  if(planned&&!busy){
   const hours=YearClub.slots.filter(t=>!list.some(j=>local(j.at).endsWith(t))&&chosen+' '+t>local(Date.now()));
-  if(hours.length)view.innerHTML+='<div class="seasonBadge"><strong>წლიური გეგმა · ჯერ არ დადასტურებულა</strong><span>'+hours.join(' · ')+'</span></div>';
+  if(hours.length)view.innerHTML+='<div class="seasonBadge"><strong>თვის გეგმა · ჯერ არ დადასტურებულა</strong><span>'+hours.join(' · ')+'</span></div>';
  }
  if(chosen>=today()&&chosen<=dayAfter(today(),365)){view.innerHTML+='<button id="pickDay" class="fill dark">'+icon('plus')+'ვიდეოს დამატება</button>'}
  const upcoming=events().filter(j=>!local(j.at).startsWith(chosen)&&Date.parse(j.at)>Date.now()).slice(0,10);
@@ -408,8 +418,8 @@ function plan(start=dayAfter(today(),1),draft=null,long=false){
  if(!connected){connect();return}
  const selected=draft?.dates||[start];let m=selected[0].slice(0,7);
  const stamp=local(Date.now()+60*minutes);
- const initTime=draft?.time||(start===today()?(stamp.startsWith(today())?stamp.slice(-5):'23:59'):long?'09:00':'18:00');
- modal(long?'გრძელი ვიდეოს დაგეგმვა':'Shorts-ის დაგეგმვა','<div class="form"><p class="sub">აირჩიე 1–7 თარიღი. პირველ დღეს დაიდება მიმდინარე ვიდეო, დანარჩენ დღეებში კი ახალი პაზლები.</p><div id="smallCal" class="compact"></div><div class="row"><label>დუბლინის დრო<input type="time" id="time" value="'+initTime+'"></label><label>აუდიტორია<select id="kids"><option value="">აირჩიე…</option><option value="no">ზოგადი</option><option value="yes">ბავშვებისთვის</option></select></label></div><label>სათაური<input type="text" id="title" maxlength="100"></label><label>აღწერა<textarea id="desc" maxlength="3500" rows="3"></textarea></label><div class="msg" id="msg"></div><button id="review" class="hot fill">გადახედვა</button></div>','plan');
+ const initTime=draft?.time||(start===today()?(stamp.startsWith(today())?stamp.slice(-5):'23:59'):long?'14:30':'18:30');
+ modal(long?'გრძელი ვიდეოს დაგეგმვა':'Shorts-ის დაგეგმვა','<div class="form"><p class="sub">აირჩიე 1–7 თარიღი. პირველ დღეს დაიდება მიმდინარე ვიდეო, დანარჩენ დღეებში კი ახალი პაზლები.</p><div id="smallCal" class="compact"></div><div class="row"><label>ნიუ-იორკის დრო<input type="time" id="time" value="'+initTime+'"></label><label>აუდიტორია<select id="kids"><option value="">აირჩიე…</option><option value="no">ზოგადი</option><option value="yes">ბავშვებისთვის</option></select></label></div><label>სათაური<input type="text" id="title" maxlength="100"></label><label>აღწერა<textarea id="desc" maxlength="3500" rows="3"></textarea></label><div class="msg" id="msg"></div><button id="review" class="hot fill">გადახედვა</button></div>','plan');
  $('title').value=draft?.title??model.meta.title;$('desc').value=draft?.description??model.meta.description;$('kids').value=draft?.kids||'';
  const refresh=()=>{
   showMonth($('smallCal'),m,selected,n=>{m=n;refresh()},day=>{
@@ -430,6 +440,7 @@ function plan(start=dayAfter(today(),1),draft=null,long=false){
    if(!title||/[<>]/.test(title+description))throw Error('შეავსე სათაური. არ გამოიყენო < და > ნიშნები.');
    let prev=settings;const seen=new Set(),items=selected.map((day,i)=>{
     const at=resolveTime(day,time);
+    if(day>='2026-12-21'&&day<='2027-01-20'&&YearClub.slots.some(t=>Math.abs(Date.parse(day+'T'+t+'Z')-Date.parse(day+'T'+time+'Z'))<5*minutes))throw Error(dateLabel(day)+' · ეს დრო თვის განრიგშია. აირჩიე სხვა საათი.');
     if(long&&Date.parse(at)<Date.now()+60*minutes)throw Error('გრძელ ვიდეოს მინიმუმ ერთი საათი დაუტოვე მოსამზადებლად.');
     if(events().some(j=>!['failed','cancelled'].includes(j.status)&&Math.abs(Date.parse(j.at)-Date.parse(at))<5*minutes))throw Error(dateLabel(day)+' — საათი დაკავებულია. აირჩიე სხვა დრო.');
     let conf={...settings},v=model;
@@ -444,7 +455,7 @@ function plan(start=dayAfter(today(),1),draft=null,long=false){
  }
 }
 function approve(items,draft){
- modal('განრიგის დადასტურება','<div class="form"><div class="tint"><strong>'+esc(handle)+' · საჯარო · '+(draft.long?'YouTube · 16:9':'YouTube Shorts')+'</strong><p>დუბლინის დრო · '+(items[0].kids?'ბავშვებისთვის':'ზოგადი აუდიტორია')+'</p></div><div id="reviewList"></div><p class="sub">დადასტურების შემდეგ სერვერი მოამზადებს ვიდეოებს და დააგეგმინებს Zernio-ს. „დაგეგმილია“ გამოჩნდება კალენდარში გადამოწმების შემდეგ.</p><div class="msg" id="msg"></div><div class="row"><button id="back" class="outline">უკან</button><button id="confirm" class="hot">დავგეგმოთ ('+items.length+')</button></div></div>','confirm');
+ modal('განრიგის დადასტურება','<div class="form"><div class="tint"><strong>'+esc(handle)+' · საჯარო · '+(draft.long?'YouTube · 16:9':'YouTube Shorts')+'</strong><p>ნიუ-იორკის დრო · '+(items[0].kids?'ბავშვებისთვის':'ზოგადი აუდიტორია')+'</p></div><div id="reviewList"></div><p class="sub">დადასტურების შემდეგ სერვერი მოამზადებს ვიდეოებს და დააგეგმინებს Zernio-ს. „დაგეგმილია“ გამოჩნდება კალენდარში გადამოწმების შემდეგ.</p><div class="msg" id="msg"></div><div class="row"><button id="back" class="outline">უკან</button><button id="confirm" class="hot">დავგეგმოთ ('+items.length+')</button></div></div>','confirm');
  const list=$('reviewList');
  items.forEach(item=>{
   const v=draft.long?PuzzleShow.episode(item.cfg):Reel.build(item.cfg),el=document.createElement('div');el.className='entry';

@@ -71,7 +71,15 @@ const wrap=(v,m)=>(v%m+m)%m;
 const ints=n=>Array.from({length:n},(_,i)=>i);
 const sum=a=>a.reduce((x,y)=>x+y,0);
 const pad=n=>String(n).padStart(2,'0');
-const slots=['09:00','10:00','15:00','20:00'];
+const slots=['12:00','13:30','17:30','21:00'];
+const existing=[
+ 'Monday Maths Warm-Up ☀️ 13 Seconds per Round #Shorts','How Sharp Are Your Eyes? 🔍 Three Tiny Challenges #Shorts','Numbers or Pictures? Try Both in 60 Seconds 🧩 #Shorts',
+ 'Three Number Puzzles, No Calculator 🧠 #Shorts','One of These Faces Is Different. Can You Spot It? 👀 #Shorts','A 60-Second Brain Break | Can You Score 3/3? #Shorts',
+ 'Can You Spot the Biggest Number Before Time Runs Out? ⚡ #Shorts','Blink and You’ll Miss the Wink 😉 | 3 Picture Puzzles #Shorts','Three Puzzles in a Minute ⏳ Which One Slowed You Down? #Shorts',
+ 'Christmas Eve Maths 🎄 Can You Find the Next Number? #Shorts','Who Winked? 😉 A Christmas Eve Picture Quiz #Shorts','Christmas Eve Countdown 🎄 Can You Beat 3 Timers? #Shorts',
+ 'A Christmas Morning Maths Challenge 🎁 Can You Go 3 for 3? #Shorts','Christmas Picture Challenge 🎄 Who Spots the Odd One First? #Shorts','Christmas Quiz 🎁 Who Gets the Perfect Score Tonight? #Shorts',
+ 'St Stephen’s Day Challenge ☘️ 3 Number Puzzles in 60 Seconds #Shorts','Spot It, Count It, Complete It 👀 3 Puzzles in 60 Seconds #Shorts','Can You Finish the Week With a Perfect 3/3? 🧩 #Shorts'
+];
 const release='club-01';
 const tags=['VisualPuzzle','MentalMath','NumberPuzzle','TimePuzzle','LogicPuzzle','MathRiddle','BrainTeaser'];
 const groups=[['tiles','mirror','dots','path','shape','twin'],['missing','payment','packages','middle','area','tickets'],['sequence','bounce','climb','divide','repeat','alternating'],['journey','clock','interval','speed','alarm','wait'],['ranking','scale','overlap','difference','scores','balance'],['fence','corners','stairs','coins','average','discount']];
@@ -261,6 +269,21 @@ function make(){
    videos.push({id,index,day,slot,time:slots[slot],place,chapter,tip,endline,duration,rounds,cues,breaks,meta:{title,description},cfg:{kind:'year',index,seed:state,count,minutes:isShort?1:minutes,sound:'song'+((day*3+(slot||4)-1)%6)},skin:(day+slot)%6});
   }
  }
+ // Keep the published Harbor Market edition intact on December 27.
+ videos.unshift(...videos.splice(-24));
+ const stops=['Alaska Lights','Denver Snow Day','Boston Harbor','Chicago Lights','New York Snow','San Diego Bay','Harbor Market','Seattle Pier','Boston Wharf','Key West','Miami Beach','Tampa Bay','Long Beach','Rocky Trail','Tahoe Ridge','Aspen Pass','Zion Trail','Blue Ridge','Mt. Hood','Grand Canyon','Houston Lab','Florida Launch','Orbit Lab','Lunar Base','Rocket Lab','Space Camp','Moon Mission','Desert Garden','Palm Springs','Brooklyn Park','Rose Garden'];
+ videos.forEach((v,index)=>{
+  const d=v.day=Math.floor(index/4);
+  v.index=v.cfg.index=index;
+  v.id=release+'-d'+String(d+1).padStart(3,'0')+'-'+(v.slot?'s'+v.slot:'full');
+  if(d>=31||d===6)return;
+  const old=v.place,place=v.place=stops[d];
+  const us=s=>s.replaceAll(old,place).replace(/\bmeters\b/g,'feet');
+  for(const key of ['title','description'])v.meta[key]=us(v.meta[key]);
+  v.cues.forEach(c=>c.text=us(c.text));
+  v.rounds.forEach(q=>{if(q.board.kind==='lines')q.board.items=q.board.items.map(x=>us(String(x)));for(const k of ['q','why','read','hint','voice'])if(q[k])q[k]=us(q[k])});
+  if(d<6&&v.slot)v.originalTitle=existing[3*d+v.slot-1];
+ });
  return {items:videos,days:365,total:videos.length,rounds:unique.size,release}
 }
 function dateFor(start,offset){
