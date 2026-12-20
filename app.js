@@ -1,5 +1,5 @@
 'use strict';
-if(window.top!==window.self){document.body.replaceChildren();throw Error('Open GUJI Studio directly')}
+if(window.top!==window.self){document.body.replaceChildren();throw Error('Open @Gujiai Studio directly')}
 const $=id=>document.getElementById(id);
 const all=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[<>"'&]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -36,7 +36,7 @@ let toastTimer;
 function notify(s){clearTimeout(toastTimer);$('toast').hidden=false;$('toast').textContent=s;toastTimer=setTimeout(()=>$('toast').hidden=true,4200)}
 let onClose=null,dialogKey='';
 function modal(title,html,key='',close=null){
- pause();const last=onClose;onClose=close;last?.();dialogKey=key;
+ pause();showStop();YearUI.halt();const last=onClose;onClose=close;last?.();dialogKey=key;
  $('sheet').innerHTML='<div class="between"><h2>'+esc(title)+'</h2><button class="square" id="dismiss" aria-label="დახურვა">'+icon('close')+'</button></div>'+html;
  $('dismiss').onclick=()=>$('modal').close();if(!$('modal').open)$('modal').showModal();$('modal').scrollTop=0
 }
@@ -44,11 +44,32 @@ $('modal').onclose=()=>{dialogKey='';onClose?.();onClose=null;$('sheet').replace
 $('modal').onclick=e=>{if(e.target===$('modal'))$('modal').close()};
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const rand=()=>crypto.getRandomValues(new Uint32Array(1))[0]||1;
+function nextSeed(prev){
+ const value=rand();if(prev.sound!=='music')return value;return Math.floor((value%4294967292)/6)*6+(Reel.songIndex(prev)+1)%6
+}
 const initial={seed:1,lang:'en',theme:0,sound:'music',mode:'mix',rolls:[0,0,0]};
 let cfg=storage.get('video',initial);
 if(!Object.hasOwn(Reel.groups,cfg.mode)||!Reel.themes[cfg.theme]||!Array.isArray(cfg.rolls))cfg={...initial};
 let current,paint=Reel.draw($('screen')),position=0,running=false,muted=false,begin=0,raf,cue=-1;
-let ac,buf,source;
+let ac,buf,source,sample;
+function stopSample(){
+ const node=sample;sample=null;if(node){node.onended=null;try{node.stop()}catch{}}
+ $('audition').innerHTML=icon('play');$('audition').setAttribute('aria-label','მუსიკის მოსმენა')
+}
+$('audition').onclick=()=>{
+ if(sample)return stopSample();
+ pause();
+ try{
+  ac=ac||new AudioContext();ac.resume().catch(()=>{});
+  if(!buf){buf=ac.createBuffer(1,2880000,48000);buf.copyToChannel(Reel.audio(cfg),0)}
+  const clip=ac.createBufferSource(),gain=ac.createGain();sample=clip;clip.buffer=buf;
+  clip.connect(gain);gain.connect(ac.destination);const at=ac.currentTime;
+  gain.gain.setValueAtTime(1,at+7.5);gain.gain.linearRampToValueAtTime(0,at+8);
+  clip.onended=()=>{if(sample===clip)stopSample()};clip.start(at,cfg.sound==='fx'?9:0,8);
+  $('audition').innerHTML=icon('pause');$('audition').setAttribute('aria-label','შეჩერება')
+ }catch{stopSample();notify('აუდიო არ ჩაირთო. გადაამოწმე ბრაუზერი.')}
+};
+$('mention').onchange=e=>{if(e.target.checked)cfg.cta=true;else delete cfg.cta;rebuild(e.target.checked?56:0)};
 const silence=()=>{try{source?.stop()}catch{}source=null};
 function music(){
  silence();if(!running||muted||cfg.sound==='off')return;
@@ -65,9 +86,9 @@ function draw(t){
   $('screen').setAttribute('aria-label',i===3?'სწორი პასუხები':current.rounds[i].question)
  }
 }
-function pause(){running=false;cancelAnimationFrame(raf);silence();$('play').innerHTML=icon('play');$('play').title='გაშვება';$('play').setAttribute('aria-label','გაშვება')}
+function pause(){stopSample();running=false;cancelAnimationFrame(raf);silence();$('play').innerHTML=icon('play');$('play').title='გაშვება';$('play').setAttribute('aria-label','გაშვება')}
 function frame(){if(!running)return;draw((performance.now()-begin)/1000);if(position>=60)pause();else raf=requestAnimationFrame(frame)}
-function play(){if(running){pause();return}if(position>=60)draw(0);
+function play(){stopSample();if(running){pause();return}if(position>=60)draw(0);
  running=true;music();begin=performance.now()-position*1000;$('play').innerHTML=icon('pause');$('play').title='პაუზა';$('play').setAttribute('aria-label','პაუზა');raf=requestAnimationFrame(frame)}
 function seek(t){draw(t);if(running){music();begin=performance.now()-position*1000}}
 $('play').onclick=$('screen').onclick=play;
@@ -84,7 +105,10 @@ function rebuild(t=0){
   const yes=String(cfg[key])===b.dataset.val;b.setAttribute('aria-pressed',yes);
   if(name==='colors')b.innerHTML=yes?icon('check'):'';
  }
- $('sound').value=cfg.sound;$('volume').disabled=cfg.sound==='off';$('volume').innerHTML=icon(muted||cfg.sound==='off'?'mute':'speaker');
+ $('sound').value=cfg.sound;$('audition').disabled=cfg.sound==='off';$('mention').checked=!!cfg.cta;
+ const [song,bpm]=Reel.scores[Reel.songIndex(cfg)];
+ $('songLabel').textContent=['fx','off'].includes(cfg.sound)?'':song+' · '+bpm+' BPM';
+ $('volume').disabled=cfg.sound==='off';$('volume').innerHTML=icon(muted||cfg.sound==='off'?'mute':'speaker');
  $('scenes').replaceChildren();
  const titles=cfg.lang==='ka'?current.rounds.map(r=>r.label):current.rounds.map(r=>Reel.names[r.type][1]);
  [...titles,'სწორი პასუხები'].forEach((title,i)=>{
@@ -107,8 +131,8 @@ for(const [id,key] of Object.entries(choices))$(id).onclick=e=>{
  cfg[key]=key==='theme'?Number(b.dataset.val):b.dataset.val;
  if(key==='mode')cfg.rolls=[0,0,0];rebuild(key==='mode'?0:position)
 };
-$('shuffle').onclick=()=>{cfg.seed=rand();cfg.rolls=[0,0,0];rebuild();notify('სამი ახალი პაზლი მზადაა')};
-$('sound').onchange=e=>{cfg.sound=e.target.value;rebuild(position)};
+$('shuffle').onclick=()=>{cfg.seed=nextSeed(cfg);cfg.rolls=[0,0,0];rebuild();notify('სამი ახალი პაზლი მზადაა')};
+$('sound').onchange=e=>{const resume=running;cfg.sound=e.target.value;rebuild(position);if(resume)play()};
 $('answers').onclick=()=>{let el=$('solution');el.hidden=!el.hidden;$('answers').querySelector('span').textContent=el.hidden?'პასუხების ნახვა':'პასუხების დამალვა';if(!el.hidden){pause();seek(52)}else seek(0)};
 rebuild();
 
@@ -135,6 +159,22 @@ function resolveTime(day,hhmm){
  return new Date(hits[0]).toISOString()
 }
 let token=storage.get('device',''),connected=false,handle='',busy=false,linkError='',remote=[],jobs=[],tracking,month=today().slice(0,7),chosen=today();
+let season=null;
+function seasonStatus(){
+ const labels={active:'წლიური განრიგი ჩართულია',starting:'განრიგი იტვირთება',waiting:'დაწყების მოლოდინში',review:'გადაამოწმე Zernio',retry:'სერვერი ხელახლა შეამოწმებს კავშირს',paused:'განრიგი შეჩერებულია',complete:'წლიური პერიოდი დასრულდა'};
+ const ok=connected&&season&&season.release===YearClub.release;
+ const current=jobs.find(j=>j.at&&active(j)&&local(j.at).slice(0,10)>='2026-12-27');
+ const detail=ok?(season.state==='review'?'ახალი ვიდეოების მომზადება შეჩერდა. შეამოწმე ბოლო პოსტები.':current?local(current.at)+' · '+statusText(current):season.through?'დადასტურებულია '+season.confirmed+' ვიდეო · ბოლო '+local(season.through):'შემდეგი 7 დღის ვიდეოებს სერვერი ამზადებს.'):'';
+ for(const key of ['yearState','calendarState']){
+  const el=$(key);
+  el.dataset.state=ok?season.state:'unknown';
+  el.innerHTML='<strong>'+esc(ok?labels[season.state]||'წლიური გეგმა':busy?'ვამოწმებ განრიგს…':connected?'სერვერის სტატუსი მიუწვდომელია':'სტატუსისთვის დააკავშირე არხი')+'</strong>'+(detail?'<span>'+esc(detail)+'</span>':'');
+ }
+}
+$('yCalendar').onclick=()=>{
+ chosen=$('yDate').value;month=chosen.slice(0,7);location.hash='#calendar';
+ if(connected&&!busy)sync()
+};
 const bytesHex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
 async function fingerprint(){
  if(!token){token=bytesHex(crypto.getRandomValues(new Uint8Array(32)));if(!storage.put('device',token))throw Error('დაუშვი შენახვა ამ ბრაუზერში.')}
@@ -153,8 +193,9 @@ async function request(path,data={},binary=false){
  const result=await resp.json().catch(()=>({}));if(!resp.ok)throw Error(result.error||'სერვერის შეცდომა ('+resp.status+')');return result
 }
 function paintConnection(){
+ seasonStatus();
  const good=connected;
- $('channel').classList.toggle('connected',good);$('channelLabel').textContent=good?handle:busy?'შემოწმება…':'YouTube-ის დაკავშირება';
+ $('channel').classList.toggle('connected',good);$('channelLabel').textContent=good?(handle.toLowerCase()==='@gujiai'?'@Gujiai':handle):busy?'შემოწმება…':'YouTube-ის დაკავშირება';
  if(!good){$('summary').innerHTML='<p>'+(busy?'ვამოწმებ YouTube არხს…':linkError?esc(linkError):'დაუკავშირე არხი, რომ ვიდეოები ავტომატურად გამოქვეყნდეს.')+'</p>';return}
  const first=events().find(x=>new Date(x.at)>new Date()&&['scheduled','queued','rendering','uploading'].includes(x.status));
  $('summary').innerHTML='<span class="dot">'+esc(handle)+'</span><br>'+(first?esc(statusText(first))+' · '+esc(local(first.at)):'ჯერ არაფერი დაგიგეგმავს.')
@@ -170,7 +211,7 @@ async function sync(feedback=false){
  try{
   const result=await request('calendar',{month});
   if(!result.handle||!Array.isArray(result.posts))throw Error('არხი ვერ დადასტურდა.');
-  handle=result.handle;connected=true;remote=result.posts;jobs=result.jobs||[];storage.put('approved',true);
+  handle=result.handle;connected=true;remote=result.posts;jobs=result.jobs||[];season=result.season||null;storage.put('approved',true);
   if(feedback)notify('კალენდარი განახლდა');
   track();return true
  }catch(e){linkError=e.message;connected=false;remote=[];jobs=[];if(feedback)notify(e.message);return false}
@@ -201,7 +242,7 @@ function track(){
  let checking=false;
  tracking=setInterval(async()=>{
   if(checking||!connected)return;checking=true;
-  try{const updates=await request('jobs');jobs=updates.jobs;paintConnection();renderCalendar();if(!jobs.some(active)){clearInterval(tracking);await sync()}}
+  try{const updates=await request('jobs');jobs=updates.jobs;season=updates.season||null;paintConnection();renderCalendar();if(!jobs.some(active)){clearInterval(tracking);await sync()}}
   catch(e){notify(e.message);clearInterval(tracking)}
   finally{checking=false}
  },6000)
@@ -228,29 +269,148 @@ function renderCalendar(){
  if(!connected){view.innerHTML+='<p class="sub">'+esc(busy?'ვანახლებ…':linkError||'არხის პოსტების სანახავად დააკავშირე YouTube.')+'</p><button class="outline fill" id="linkNow">'+icon('yt')+'დაკავშირება</button>';$('linkNow').onclick=connect;return}
  const list=events().filter(x=>local(x.at).startsWith(chosen));
  const entry=j=>'<div class="entry"><div class="between"><strong>'+esc(local(j.at).slice(5))+'</strong><span class="status '+(['failed','check'].includes(j.status)?'err':'')+'">'+esc(statusText(j))+'</span></div><div>'+esc(j.title)+'</div>'+(j.error?'<small class="err">'+esc(j.error)+'</small>':'')+'</div>';
- view.innerHTML+=busy?'<p class="sub">ვანახლებ…</p>':list.length?list.map(entry).join(''):'<p class="sub">ამ დღეს ვიდეო არ არის დაგეგმილი.</p>';
+ const planned=season&&chosen>=season.start&&chosen<=season.end&&chosen>=today()&&['active','starting','waiting','retry'].includes(season.state);
+ view.innerHTML+=busy?'<p class="sub">ვანახლებ…</p>':list.length?list.map(entry).join(''):planned?'':'<p class="sub">ამ დღეს ვიდეო არ არის დაგეგმილი.</p>';
+ if(planned&&!busy){
+  const hours=YearClub.slots.filter(t=>!list.some(j=>local(j.at).endsWith(t))&&chosen+' '+t>local(Date.now()));
+  if(hours.length)view.innerHTML+='<div class="seasonBadge"><strong>წლიური გეგმა · ჯერ არ დადასტურებულა</strong><span>'+hours.join(' · ')+'</span></div>';
+ }
  if(chosen>=today()&&chosen<=dayAfter(today(),365)){view.innerHTML+='<button id="pickDay" class="fill dark">'+icon('plus')+'ვიდეოს დამატება</button>'}
  const upcoming=events().filter(j=>!local(j.at).startsWith(chosen)&&Date.parse(j.at)>Date.now()).slice(0,10);
  if(upcoming.length)view.innerHTML+='<h3>მომდევნო ვიდეოები</h3>'+upcoming.map(entry).join('');
  view.innerHTML+='<a class="link btn" target="_blank" rel="noopener" href="'+provider+'">ცვლილება ან გაუქმება Zernio-ში '+icon('arrow')+'</a>';
  if($('pickDay'))$('pickDay').onclick=()=>plan(chosen);
 }
+// Landscape episodes share the familiar account, publication and approval controls.
+let episodeCfg=storage.get('episode',{kind:'long',seed:24,count:20,minutes:12});
+let episode,showPos=0,showRunning=false,showStart=0,showFrame=0,showMuted=false,showLast=-1,showIndex=-1,showSec=-1;
+const showPaint=PuzzleShow.draw($('showCanvas'));
+for(const [id,a,b] of [['showCount',15,25],['showMinutes',10,15]]){
+ for(let i=a;i<=b;i++)$(id).add(new Option(i,i));
+ $(id).onchange=()=>{episodeCfg.count=+$('showCount').value;episodeCfg.minutes=+$('showMinutes').value;buildShow()}
+}
+function showStop(){
+ showRunning=false;cancelAnimationFrame(showFrame);if(window.speechSynthesis)window.speechSynthesis.cancel();
+ $('showPlay').innerHTML=icon('play');$('showPlay').setAttribute('aria-label','გაშვება');showLast=-1
+}
+function showDraw(t){
+ showPos=Math.max(0,Math.min(episode.duration,t));
+ const second=Math.floor(showPos*2);
+ if(showSec===second)return;
+ showSec=second;showPaint(episode,showPos);
+ $('showTime').textContent=clock(showPos);$('showSeek').value=showPos;
+ const i=episode.rounds.findIndex(q=>q.start<=showPos&&showPos<q.end);
+ const idx=i<0?(showPos<10?0:episode.rounds.length+1):i+1;
+ if(idx!==showIndex){
+  showIndex=idx;
+  const list=$('showList');
+  Array.from(list.children).forEach((row,n)=>row.classList.toggle('picked',idx===n));
+  const child=list.children[idx];if(child)list.scrollTop=Math.max(0,child.offsetTop-list.clientHeight/2);
+  $('showCanvas').setAttribute('aria-label',i<0?'Puzzle Club':episode.rounds[i].q)
+ }
+ const k=episode.cues.findIndex(c=>c.at<=showPos&&showPos<c.until);
+ if(showRunning&&k!==showLast&&k>=0&&!showMuted&&'speechSynthesis' in window){
+  showLast=k;const cue=episode.cues[k];window.speechSynthesis.cancel();
+  if(showPos-cue.at<1.6){
+   const u=new SpeechSynthesisUtterance(cue.text);u.lang='en-US';u.rate=1;
+   window.speechSynthesis.speak(u)
+  }
+ }
+}
+function showTick(t){
+ if(!showRunning)return;
+ showDraw((t-showStart)/1000);
+ if(showPos>=episode.duration)showStop();else showFrame=requestAnimationFrame(showTick)
+}
+function jump(t){
+ if(window.speechSynthesis)window.speechSynthesis.cancel();
+ showSec=-1;showLast=-1;showStart=performance.now()-t*1000;showDraw(t)
+}
+$('showPlay').onclick=$('showCanvas').onclick=()=>{
+ if(showRunning)return showStop();
+ pause();showRunning=true;jump(showPos>=episode.duration?0:showPos);
+ $('showPlay').innerHTML=icon('pause');$('showPlay').setAttribute('aria-label','პაუზა');showFrame=requestAnimationFrame(showTick)
+};
+$('showSeek').oninput=e=>jump(+e.target.value);
+$('showVoice').onclick=()=>{
+ showMuted=!showMuted;$('showVoice').innerHTML=icon(showMuted?'mute':'speaker');
+ $('showVoice').setAttribute('aria-pressed',!showMuted);jump(showPos)
+};
+$('showExpand').onclick=async()=>{if(document.fullscreenElement)return document.exitFullscreen();
+ try{await $('showViewer').requestFullscreen()}catch{$('showViewer').classList.toggle('expanded')}};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('showViewer').classList.remove('expanded')});
+$('showShuffle').onclick=()=>{episodeCfg={...episodeCfg,seed:rand()};buildShow();notify('ახალი ეპიზოდი მზადაა')};
+function buildShow(){
+ showStop();
+ try{episode=PuzzleShow.episode(episodeCfg)}catch{episodeCfg={kind:'long',seed:24,count:20,minutes:12};episode=PuzzleShow.episode(episodeCfg)}
+ storage.put('episode',episodeCfg);$('showMinutes').value=episodeCfg.minutes;$('showCount').value=episodeCfg.count;
+ $('showLength').textContent=episodeCfg.minutes+' წუთი';$('showEnd').textContent=clock(episode.duration);$('showSeek').max=episode.duration;
+ $('showTitle').textContent=episode.meta.title;$('showDesc').textContent=episode.meta.description;
+ $('showNumber').textContent=episodeCfg.count+2;
+ const list=$('showList');list.replaceChildren();
+ const cuts=[{start:0,tag:'შესავალი'},...episode.rounds,{start:episode.duration-12,tag:'პასუხები'}];
+ cuts.forEach((q,i)=>{
+  const button=document.createElement('button');const n=i===0?'▶':i===cuts.length-1?'✓':String(i).padStart(2,'0');
+  button.innerHTML='<span class="lv'+q.level+'">'+n+'</span><b>'+esc(q.tag)+'</b><small>'+clock(q.start)+'</small>';
+  button.onclick=()=>{showStop();jump(q.start)};list.append(button)
+ });
+ showIndex=-1;jump(0)
+}
+$('key').onclick=()=>modal('სწორი პასუხები','<div class="answersList">'+episode.rounds.map((r,i)=>'<button data-answer="'+r.reveal+'">'+(i+1)+'. '+esc(r.tag)+' · '+r.letter+' · '+esc(r.answer)+'</button><p class="sub">'+esc(r.why)+'</p>').join('')+'</div>');
+$('sheet').addEventListener('click',e=>{if(e.target.dataset.answer){$('modal').close();jump(+e.target.dataset.answer)}});
+async function copyShow(value){
+ try{await navigator.clipboard.writeText(value);notify('დაკოპირდა')}catch{modal('დააკოპირე ტექსტი','<textarea rows="7" readonly>'+esc(value)+'</textarea>');$('sheet').querySelector('textarea').select()}
+}
+$('copyTitle').onclick=()=>copyShow(episode.meta.title);
+$('copyMeta').onclick=()=>copyShow(episode.meta.title+'\n\n'+episode.meta.description);
+function saveContent(data,name,type){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+function subtitles(){
+ const srt=episode.cues.map((c,i)=>[i+1,'00:'+PuzzleShow.stamp(c.at)+',200 --> 00:'+PuzzleShow.stamp(c.until-1)+',900',c.text,''].join('\n')).join('\n');
+ saveContent(srt,'Gujiai-'+episodeCfg.seed+'-en.srt','text/plain')
+}
+$('script').onclick=subtitles;
+$('showDownload').onclick=()=>{
+ const owner=connected&&location.origin===ORIGIN;
+ modal('გრძელი ვიდეო','<div class="form"><p>MP4 · 1920 × 1080 · '+episodeCfg.minutes+' წუთი</p><p class="sub">სერვერი ჩაწერს ინგლისურ ხმას და მუსიკას. გადახედვისას ბრაუზერის ხმა შეიძლება განსხვავდებოდეს. ჩამოტვირთვა ვიდეოს არ აქვეყნებს.</p><button id="showMP4" class="hot">'+(owner?'MP4-ის მომზადება':'სერვერთან დაკავშირება')+'</button><button class="outline" id="saveScript">ინგლისური სუბტიტრები · SRT</button><button class="outline" id="saveDraft">ეპიზოდის შენახვა · JSON</button></div>');
+ $('showMP4').onclick=()=>owner?produce(true,episodeCfg):connect();
+ $('saveScript').onclick=subtitles;
+ $('saveDraft').onclick=()=>saveContent(JSON.stringify(episode,null,2),'Gujiai-'+episodeCfg.seed+'.json','application/json')
+};
+$('showSchedule').onclick=()=>plan(undefined,null,true);
+$('addLong').onclick=()=>{location.hash='#long';window.scrollTo(0,0)};
+function hoursUpdate(){
+ const value=$('hours').value,n=Math.floor(Number(value));
+ if(!Number.isFinite(n)||n<0||n>1e9)return;
+ $('hourMeter').value=n;storage.put('watchTime',value);
+ const rest=Math.max(0,4000-n);
+ $('goalText').textContent=value===''?'შეიყვანე Earn-ში მითითებული საათები დარჩენილი დროის სანახავად.':rest?'დარჩა '+rest.toLocaleString('en-US')+' საათი. საშუალოდ 5 წუთის ყურებისას ეს დაახლოებით '+(rest*12).toLocaleString('en-US')+' ნახვაა.':'საათების მიზანი მიღწეულია. გადაამოწმე დანარჩენი მოთხოვნები YouTube Studio-ში.'
+}
+$('hours').value=storage.get('watchTime','');$('hours').oninput=hoursUpdate;hoursUpdate();
+buildShow();
+
 function route(){
- pause();const cal=location.hash==='#calendar';$('studio').hidden=cal;$('calendar').hidden=!cal;
- $('navStudio').classList.toggle('active',!cal);$('navCal').classList.toggle('active',cal);
+ pause();showStop();const cal=location.hash==='#calendar',long=location.hash==='#long';
+ const yearly=location.hash==='#year';YearUI.halt();$('year').hidden=!yearly;
+ $('navYear').classList.toggle('active',yearly);if(yearly)YearUI.open();
+ $('studio').hidden=cal||long||yearly;$('calendar').hidden=!cal;$('long').hidden=!long;
+ $('navLong').classList.toggle('active',long);if(long){showIndex=-1;jump(showPos)}
+ $('navStudio').classList.toggle('active',!cal&&!long&&!yearly);$('navCal').classList.toggle('active',cal);
  if(cal){renderCalendar();if(connected)sync()}
 }
 window.onhashchange=route;$('nextLink').onclick=()=>location.hash='#calendar';route();paintConnection();
 if(token&&storage.get('approved')&&location.origin===ORIGIN)sync();
 
 
-function plan(start=dayAfter(today(),1),draft=null){
+function plan(start=dayAfter(today(),1),draft=null,long=false){
+ const model=long?episode:current,settings=model.cfg;
  if(!connected){connect();return}
  const selected=draft?.dates||[start];let m=selected[0].slice(0,7);
  const stamp=local(Date.now()+60*minutes);
- const initTime=draft?.time||(start===today()?(stamp.startsWith(today())?stamp.slice(-5):'23:59'):'18:00');
- modal('გამოქვეყნების დაგეგმვა','<div class="form"><p class="sub">აირჩიე 1–7 თარიღი. პირველ დღეს დაიდება მიმდინარე ვიდეო, დანარჩენ დღეებში კი ახალი პაზლები.</p><div id="smallCal" class="compact"></div><div class="row"><label>დუბლინის დრო<input type="time" id="time" value="'+initTime+'"></label><label>აუდიტორია<select id="kids"><option value="">აირჩიე…</option><option value="no">ზოგადი</option><option value="yes">ბავშვებისთვის</option></select></label></div><label>სათაური<input type="text" id="title" maxlength="100"></label><label>აღწერა<textarea id="desc" maxlength="3500" rows="3"></textarea></label><div class="msg" id="msg"></div><button id="review" class="hot fill">გადახედვა</button></div>','plan');
- $('title').value=draft?.title??current.meta.title;$('desc').value=draft?.description??current.meta.description;$('kids').value=draft?.kids||'';
+ const initTime=draft?.time||(start===today()?(stamp.startsWith(today())?stamp.slice(-5):'23:59'):long?'09:00':'18:00');
+ modal(long?'გრძელი ვიდეოს დაგეგმვა':'Shorts-ის დაგეგმვა','<div class="form"><p class="sub">აირჩიე 1–7 თარიღი. პირველ დღეს დაიდება მიმდინარე ვიდეო, დანარჩენ დღეებში კი ახალი პაზლები.</p><div id="smallCal" class="compact"></div><div class="row"><label>დუბლინის დრო<input type="time" id="time" value="'+initTime+'"></label><label>აუდიტორია<select id="kids"><option value="">აირჩიე…</option><option value="no">ზოგადი</option><option value="yes">ბავშვებისთვის</option></select></label></div><label>სათაური<input type="text" id="title" maxlength="100"></label><label>აღწერა<textarea id="desc" maxlength="3500" rows="3"></textarea></label><div class="msg" id="msg"></div><button id="review" class="hot fill">გადახედვა</button></div>','plan');
+ $('title').value=draft?.title??model.meta.title;$('desc').value=draft?.description??model.meta.description;$('kids').value=draft?.kids||'';
  const refresh=()=>{
   showMonth($('smallCal'),m,selected,n=>{m=n;refresh()},day=>{
    if(selected.includes(day))selected.splice(selected.indexOf(day),1);
@@ -268,29 +428,35 @@ function plan(start=dayAfter(today(),1),draft=null){
    if(!time)throw Error('მიუთითე საათი.');
    if(!kids)throw Error('აირჩიე, განკუთვნილია თუ არა ვიდეო სპეციალურად ბავშვებისთვის.');
    if(!title||/[<>]/.test(title+description))throw Error('შეავსე სათაური. არ გამოიყენო < და > ნიშნები.');
-   const seen=new Set(),items=selected.map((day,i)=>{
+   let prev=settings;const seen=new Set(),items=selected.map((day,i)=>{
     const at=resolveTime(day,time);
+    if(long&&Date.parse(at)<Date.now()+60*minutes)throw Error('გრძელ ვიდეოს მინიმუმ ერთი საათი დაუტოვე მოსამზადებლად.');
     if(events().some(j=>!['failed','cancelled'].includes(j.status)&&Math.abs(Date.parse(j.at)-Date.parse(at))<5*minutes))throw Error(dateLabel(day)+' — საათი დაკავებულია. აირჩიე სხვა დრო.');
-    let conf={...cfg},v=current;
-    if(i)do{conf={...cfg,seed:rand(),rolls:[0,0,0]};v=Reel.build(conf)}while(seen.has(JSON.stringify(v.rounds)));
+    let conf={...settings},v=model;
+    if(i)do{conf=long?{...settings,seed:rand()}:{...settings,seed:nextSeed(prev),rolls:[0,0,0]};v=long?PuzzleShow.episode(conf):Reel.build(conf)}while(seen.has(JSON.stringify(v.rounds)));
+    prev=conf;
     seen.add(JSON.stringify(v.rounds));
-    const label=title===current.meta.title?v.meta.title:title;
-    return {cfg:conf,at,title:i?label.slice(0,89)+' · '+day.slice(5):label,description:description===current.meta.description?v.meta.description:description,kids:kids==='yes'}
+    const label=title===model.meta.title?v.meta.title:title;
+    return {cfg:conf,at,title:i?label.slice(0,89)+' · '+day.slice(5):label,description:description===model.meta.description?v.meta.description:description,kids:kids==='yes'}
    });
-   approve(items,{title,description,kids,time,dates:selected})
+   approve(items,{title,description,kids,time,dates:selected,long})
   }catch(e){msg(e.message)}
  }
 }
 function approve(items,draft){
- modal('განრიგის დადასტურება','<div class="form"><div class="tint"><strong>'+esc(handle)+' · საჯარო · YouTube Shorts</strong><p>დუბლინის დრო · '+(items[0].kids?'ბავშვებისთვის':'ზოგადი აუდიტორია')+'</p></div><div id="reviewList"></div><p class="sub">დადასტურების შემდეგ სერვერი მოამზადებს ვიდეოებს და დააგეგმინებს Zernio-ს. „დაგეგმილია“ გამოჩნდება კალენდარში გადამოწმების შემდეგ.</p><div class="msg" id="msg"></div><div class="row"><button id="back" class="outline">უკან</button><button id="confirm" class="hot">დავგეგმოთ ('+items.length+')</button></div></div>','confirm');
+ modal('განრიგის დადასტურება','<div class="form"><div class="tint"><strong>'+esc(handle)+' · საჯარო · '+(draft.long?'YouTube · 16:9':'YouTube Shorts')+'</strong><p>დუბლინის დრო · '+(items[0].kids?'ბავშვებისთვის':'ზოგადი აუდიტორია')+'</p></div><div id="reviewList"></div><p class="sub">დადასტურების შემდეგ სერვერი მოამზადებს ვიდეოებს და დააგეგმინებს Zernio-ს. „დაგეგმილია“ გამოჩნდება კალენდარში გადამოწმების შემდეგ.</p><div class="msg" id="msg"></div><div class="row"><button id="back" class="outline">უკან</button><button id="confirm" class="hot">დავგეგმოთ ('+items.length+')</button></div></div>','confirm');
  const list=$('reviewList');
  items.forEach(item=>{
-  const v=Reel.build(item.cfg),el=document.createElement('div');el.className='entry';
-  el.innerHTML='<strong>'+esc(local(item.at))+'</strong><span>'+esc(item.title)+'</span><div class="row"></div><details><summary>აღწერა და პასუხები</summary><p class="sub">'+esc(item.description)+'</p><p>'+v.rounds.map((q,i)=>(i+1)+'. '+esc(q.answer)).join(' • ')+'</p></details>';
-  for(let i=0;i<4;i++){const c=document.createElement('canvas');c.width=180;c.height=320;c.style.cssText='max-width:23%;border-radius:8px';Reel.draw(c)(v,i*17+2);el.querySelector('.row').append(c)}
+  const v=draft.long?PuzzleShow.episode(item.cfg):Reel.build(item.cfg),el=document.createElement('div');el.className='entry';
+  const audioLabel=draft.long?'English · '+item.cfg.minutes+' წუთი':item.cfg.sound==='off'?'უხმო':item.cfg.sound==='fx'?'ეფექტები':Reel.scores[Reel.songIndex(item.cfg)][0];
+  el.innerHTML='<strong>'+esc(local(item.at))+' · '+esc(audioLabel)+'</strong><span>'+esc(item.title)+'</span><div class="row"></div><details><summary>აღწერა და პასუხები</summary><p class="sub">'+esc(item.description)+'</p><p>'+v.rounds.map((q,i)=>(i+1)+'. '+(draft.long?q.letter+' · ':'')+esc(q.answer)).join(' • ')+'</p></details>';
+  if(draft.long){
+   const c=document.createElement('canvas');c.width=640;c.height=360;c.style.cssText='max-width:100%;border-radius:8px';
+   PuzzleShow.draw(c)(v,11);el.querySelector('.row').append(c)
+  }else for(let i=0;i<4;i++){const c=document.createElement('canvas');c.width=180;c.height=320;c.style.cssText='max-width:23%;border-radius:8px';Reel.draw(c)(v,i*17+2);el.querySelector('.row').append(c)}
   list.append(el)
  });
- $('back').onclick=()=>plan(draft.dates[0],draft);
+ $('back').onclick=()=>plan(draft.dates[0],draft,draft.long);
  $('confirm').onclick=async()=>{
   $('confirm').disabled=true;$('back').disabled=true;$('confirm').textContent='გზავნა…';
   try{
@@ -305,14 +471,14 @@ function downloadMenu(){
  modal('ვიდეოს ჩამოტვირთვა','<div class="form"><p class="sub">9:16 · 1080 × 1920 · 60 წამი</p>'+(connected?'<button id="mp4" class="hot">'+icon('down')+'MP4-ის მომზადება</button><p class="sub">ვიდეოს მომზადება სერვერზე მოხდება. YouTube-ზე არ აიტვირთება.</p>':'')+'<button class="'+(connected?'outline':'hot')+'" id="local">ბრაუზერში ჩაწერა</button><p class="sub">ადგილობრივი ჩაწერისას დატოვე ეს ჩანართი აქტიური 60 წამით. ფაილი შეინახება MP4 ან WebM ფორმატში, ბრაუზერის მხარდაჭერის მიხედვით.</p></div>');
  if($('mp4'))$('mp4').onclick=()=>produce(true);$('local').onclick=()=>produce(false)
 }
-async function produce(server){
+async function produce(server,settings=cfg){
  const abort=new AbortController();let url;
  modal('ვიდეო მზადდება','<div class="form"><p class="sub">'+(server?'სერვერი ამზადებს MP4-ს.':'ჩაწერის დასრულებამდე არ გადახვიდე სხვა ჩანართზე.')+'</p><progress id="progress" max="100" value="0"></progress><p id="percent">0%</p><div id="save"></div><div class="msg" id="msg"></div></div>','export',()=>{abort.abort();if(url)setTimeout(()=>URL.revokeObjectURL(url),20000)});
  function report(n){if(abort.signal.aborted)return;$('progress').value=n;$('percent').textContent=n+'%'}
  try{
   let result;
   if(server){
-   const {id}=await request('render',{cfg});if(abort.signal.aborted)return;
+   const {id}=await request('render',{cfg:settings});if(abort.signal.aborted)return;
    for(;;){
     await new Promise(resolve=>setTimeout(resolve,3000));if(abort.signal.aborted)return;
     const job=await request('status',{id});if(abort.signal.aborted)return;
@@ -324,9 +490,10 @@ async function produce(server){
   }else result=await localMovie(current,report,abort.signal);
   if(abort.signal.aborted)return;report(100);
   url=URL.createObjectURL(result.blob);$('percent').textContent='მზადაა · '+(result.blob.size/1048576).toFixed(1)+' MB';
-  $('save').innerHTML='<a class="btn hot fill" href="'+url+'" download="GUJI-'+cfg.seed+'.'+result.ext+'">'+icon('down')+'შენახვა · '+result.ext.toUpperCase()+'</a>';
-  $('sheet').querySelector('h2').textContent='ვიდეო მზადაა';$('sheet').querySelector('.sub').textContent='60 წამი · 1080 × 1920'
+  $('save').innerHTML='<a class="btn hot fill" href="'+url+'" download="Gujiai-'+settings.seed+'.'+result.ext+'">'+icon('down')+'შენახვა · '+result.ext.toUpperCase()+'</a>';
+   $('sheet').querySelector('h2').textContent='ვიდეო მზადაა';$('sheet').querySelector('.sub').textContent=settings.kind==='long'?settings.minutes+' წუთი · 1920 × 1080':'60 წამი · 1080 × 1920'
  }catch(e){if(!abort.signal.aborted){msg(e.message);$('percent').textContent='ვერ დასრულდა';$('save').innerHTML='<button class="outline" id="retryDownload">უკან</button>';$('retryDownload').onclick=downloadMenu}}
 }
 $('download').onclick=downloadMenu;
+
 

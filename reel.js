@@ -63,6 +63,16 @@ function build(config){
  title:tr(['Can you solve 3 easy puzzles in 60 seconds?','One minute, three puzzles. Can you get 3/3?','Spot it, solve it, score 3/3!','Try this 60-second brain break!'][cfg.seed%4===1?0:cfg.seed%4]+' #Shorts','3 მარტივი პაზლი 60 წამში • რამდენს ამოხსნი? #Shorts'),
  description:tr('Give yourself one minute. ','ერთი წუთი გაქვს. ')+rounds.map((r,i)=>(i+1)+'. '+r.label).join('  ')+tr('\nAll three answers appear at the end. How many did you get?\n#puzzle #quiz #shorts','\nბოლოს სამივე პასუხს ნახავ. რამდენი გამოიცანი?\n#პაზლი #ქვიზი #shorts')
  };
+ if(!ka){
+  const opening={odd:'Can You Spot the Wink?',count:'How Many Can You Count?',sum:'Beat the Math Timer!',next:'What Number Goes Next?',big:'Find the Biggest Number!',pattern:'Can You Finish the Pattern?'};
+  const tags={odd:'#OddOneOut',count:'#CountingChallenge',sum:'#MentalMath',next:'#NumberPuzzle',big:'#NumberChallenge',pattern:'#VisualPuzzle'};
+  const names={odd:'spot the difference',count:'count the right pictures',sum:'solve a quick equation',next:'crack a number sequence',big:'pick the largest number',pattern:'complete a pattern'};
+  const verbs=rounds.map(r=>names[r.type]);
+  meta.title=opening[rounds[0].type]+' '+['3 Puzzles in 60 Seconds','Go for 3/3!','One Minute, Three Rounds','Try for a Perfect Score'][cfg.seed%4]+' #Shorts';
+  const ask=cfg.mode==='odd'?'Find the one face that winks in each of three grids.':verbs[0][0].toUpperCase()+verbs[0].slice(1)+', '+verbs[1]+' and '+verbs[2]+'.';
+  meta.description=ask+' You have 13 seconds per round.'+'\n'+['Check all three answers at the end. Which one took you longest?','Keep score and compare your answers at 0:51. Did you get them all?','No pausing! See the full answer key at 0:51 and share your score.'][cfg.seed%3]+'\n\n'+[...new Set(rounds.map(r=>tags[r.type]))].slice(0,2).join(' ')+' #PuzzleChallenge #Shorts';
+ }
+ if(cfg.cta)meta.description=tr('Play the full puzzle episode on @Gujiai.','უყურე სრულ ეპიზოდს @Gujiai-ზე.')+'\n'+meta.description;
  return {cfg,rounds,meta,ka};
 }
 const ink='#201D39',milk='#FFFDF9',green='#01A568',tau=2*Math.PI;
@@ -137,6 +147,10 @@ function draw(canvas){
   for(let i=0;i<18;i++){
    let a=tau*i/18;
    path(()=>{g.moveTo(360,665);for(const d of [a,a+.137])g.lineTo(360+Math.cos(d)*1080,665+Math.sin(d)*1080);g.closePath()},th[1])
+  }
+  for(const x of [27,693]){
+   g.save();g.translate(x,675);g.rotate(-Math.PI/2);
+   label('@Gujiai',0,0,33,'#FFFFFF65',390,800);g.restore()
   }
   for(const [x,y,r] of [[55,130,21],[128,69,9],[630,130,16],[60,1010,21],[640,1190,26],[60,1230,10],[600,57,8],[32,350,10],[696,710,13]]){star(x,y,r,'#ffffffcd')}
  }
@@ -213,7 +227,7 @@ function draw(canvas){
   }
  }
  function footer(){
-  label('G U J I',360,1204,23,ink,200,900)
+  label('@Gujiai',360,1178,35,ink,250,900)
  }
  function paint(video,time){
   const sec=Math.max(0,Math.min(59.999,time)),i=Math.min(3,Math.floor(sec/17)),t=sec-i*17;
@@ -232,7 +246,8 @@ function draw(canvas){
     rect(469,y-54,149,102,28,'#BEF6DA');label(q.answer,544,y+1,55,'#006A48',132,900);
     g.restore()
    });
-   label(tr('Did you get 3/3?','რამდენი გამოიცანი?'),360,1064,52,ink,570);particles(t);
+   if(video.cfg.cta&&t>3)label(tr('Full episode on @Gujiai','სრული ვიდეო ნახე @Gujiai-ზე'),360,1064,46,ink,570);
+   else label(tr('Did you get 3/3?','რამდენი გამოიცანი?'),360,1064,52,ink,570);particles(t);
   }else{
    const q=video.rounds[i];headline(q.question);
    g.save();
@@ -254,41 +269,74 @@ function draw(canvas){
  }
  return paint
 }
-// An original 120 BPM instrumental, plus hand-timed ticks and answer cues.
+// Original scores. No fetched audio, commercial loops or sampled recordings.
+// name, tempo, key, chord roots, eighth-note pattern, scale degrees, swing
+const scores=[
+ ['Sunny Steps',112,0,[0,5,9,7],[0,2,3,5,6],[1,2,3,4,2,3,1,2,1,4],.14],
+ ['Lemon Pop',128,2,[0,7,5,0],[0,1,3,4,7],[3,4,2,1,2,1,2,4,3,2],0],
+ ['Island Bell',100,5,[5,7,0,9],[0,3,4,6],[2,1,3,2,3,4,3,1],.04],
+ ['Picnic Swing',134,-2,[0,9,2,7],[0,1,2,5,6,7],[1,2,4,2,3,2,4,3,4,2,1,2],.28],
+ ['Peach Keys',106,4,[0,5,7,0],[0,2,4,5,7],[2,3,1,2,1,4,3,2,3,2],.08],
+ ['Daylight Funk',120,1,[9,5,0,7],[0,1,3,5,6],[1,3,3,4,2,4,2,1,2,3],.02]
+];
+const songIndex=c=>/^song[0-5]$/.test(c.sound)?Number(c.sound.slice(-1)):(c.seed>>>0)%scores.length;
 function audio(config,rate=48000){
- const buf=new Float32Array(60*rate),seed=config.seed%4;
- function tone(when,hz,vol,len,kind=0){
-  let offset=Math.round(when*rate),end=Math.min(buf.length-offset,Math.ceil(len*rate)),p=tau*hz;
-  for(let j=0;j<end;j++){
-   let t=j/rate,env=Math.min(1,t/.004)*Math.exp(-5*t/len),v=Math.sin(p*t);
-   if(kind===1)v+=.23*Math.sin(p*2.01*t)+.07*Math.sin(p*3*t);
-   if(kind===2)v=Math.sin(tau*(49*t+2.6*(1-Math.exp(-45*t))));
-   buf[offset+j]+=v*vol*env
+ const buf=new Float32Array(60*rate),track=songIndex(config);
+ if(config.sound==='off')return buf;
+ const [name,bpm,key,roots,timing,notes,swing]=scores[track],beat=60/bpm;
+ const hz=m=>440*Math.pow(2,(m-69)/12);
+ let noise=(config.seed+15919)>>>0;
+ function note(time,m,volume,len,type=0){
+  const first=Math.round(time*rate),last=Math.min(buf.length-first,Math.ceil(len*rate)),p=tau*hz(m);
+  const isDrum=type>=6,attack=type===4?.035:isDrum?.002:.006;
+  let previous=0;
+  for(let j=0;j<last;j++){
+   const t=j/rate,decay=Math.exp(-4.6*t/len),env=Math.min(1,t/attack)*decay*Math.min(1,(last-j)/(rate*.012));
+   let a=t*p,v;
+   if(type===6)v=Math.sin(tau*(52*t+2.18*(1-Math.exp(-41*t))));
+   else if(type===7){noise=(Math.imul(noise,1664525)+1013904223)>>>0;const white=noise/2147483648-1;v=(white-previous)*.6;previous=white}
+   else if(type===0)v=Math.sin(a)+.21*Math.sin(2*a)+.08*Math.sin(4*a);
+   else if(type===1)v=Math.sin(a+.43*Math.sin(a*2)*decay)+.22*Math.sin(3*a);
+   else if(type===2)v=Math.sin(a)+.3*Math.sin(a*3.012)*decay+.13*Math.sin(4*a);
+   else if(type===3)v=Math.sin(a)+.32*Math.sin(2*a)+.155*Math.sin(3*a)+.09*Math.sin(5*a);
+   else if(type===4)v=Math.sin(a)*.8+.28*Math.sin(a*1.004)+.15*Math.sin(2*a);
+   else v=Math.sin(a+.21*Math.sin(2*a))+Math.sin(2*a)*.28;
+   buf[first+j]+=v*volume*env
   }
  }
- const freq=m=>440*Math.pow(2,(m-69)/12);
- if(config.sound==='music'){
-  const chords=[[48,55,64,67,72,76],[45,52,60,64,69,72],[41,48,60,65,69,72],[43,50,59,62,67,74]];
-  for(let n=0;n<30;n++){
-   const ch=chords[(n+seed)%4],t=n*2;
-   tone(t,freq(ch[0]),.155,1.3,1);tone(t+1.25,freq(ch[1]),.11,.7);
-   for(let a of [0,1])tone(t+a,54,.118,.24,2);
-   for(let a of [.5,1.5]){tone(t+a,340,.046,.09,1);tone(t+a+.012,489,.038,.08)}
-   const motif=n%2?[4,3,2,3]:[2,3,5,4];
-   [.0,.375,.75,1.5].forEach((v,i)=>tone(t+v,freq(ch[motif[i]]),.077,.54,1))
+ if(config.sound!=='fx'){
+  for(let bar=0;bar*4*beat<59.8;bar++){
+   const t=bar*4*beat,root=roots[bar%4],base=48+root+key,third=[2,9].includes(root)?3:4;
+   const ch=[base,base+7,base+12,base+12+third,base+19];
+   const pulse=(p,m,v,len,type)=>note(t+p*beat,m,v,len*beat,type);
+   pulse(0,base-12,.16,2.1,0);pulse(track%2?1.75:2,base-5,.113,1.56,0);
+   if(track===2||track===5)pulse(3.5,base-12,.09,.6);
+   for(const at of (track===1||track===5?[0,1,2,3]:[0,2]))pulse(at,0,.122,.5,6);
+   for(let p=0;p<4;p++){
+    pulse(p+.5+swing*.5,0,.039,.2,7);
+    if(p%2){pulse(p,0,.079,.35,7);pulse(p+.018,62,.036,.16,1)}
+   }
+   for(const p of [[0,2],[.5,1.5,2.5,3.5],[.5,1.5,3.5],[0,1.5,3],[0,2.5],[.75,2.75,3.5]][track]){
+    [base,base+third,base+7].forEach((m,k)=>pulse(p+.023*k,m,.037,track===4?3.7:1.04,track===3?3:4))
+   }
+   timing.forEach((v,j)=>{
+    if(bar%8===7&&j>1)return;
+    const k=notes[(j+(bar%2)*timing.length+(bar>>2)*2)%notes.length];
+    const oct=bar%8===6&&k<3?12:0;
+    pulse(v*.5+(v%2?swing*.5:0),ch[k]+oct,.082+(j===0?.016:0),[1.23,.86,1.6,.72,1.85,.94][track],track)
+   })
   }
  }
- if(config.sound!=='off'){
-  for(let j=0;j<3;j++){
-   let t=j*17;
-   for(let n=1;n<4;n++)tone(t+13-n,750,.115,.115,1);
-   [72,76,79,84].forEach((m,k)=>tone(t+13+k*.125,freq(m),.18,.85,1))
-  }
-  for(let [i,m] of [67,72,76,79,84].entries())tone(51+i*.14,freq(m),.16,1.15,1);
+ if(config.cues!==false)for(let j=0;j<3;j++){
+  const t=j*17;
+  for(let n=1;n<4;n++)note(t+13-n,77+key,.11,.14,2);
+  [72,76,79,84].forEach((m,k)=>note(t+13+k*.125,m+key,.157,.75,2))
  }
- for(let i=0;i<buf.length;i++)buf[i]*=Math.min(1,(buf.length-i)/rate*1.7);
+ if(config.cues!==false)[67,72,76,79,84].forEach((m,k)=>note(51+k*.14,m+key,.154,1,2));
+ for(let j=0;j<buf.length;j++)buf[j]=Math.tanh(buf[j]*1.65)*.85*Math.min(1,(buf.length-j)/rate*1.3);
  return buf
 }
-const api={build,draw,audio,themes,groups,names};
+const api={build,draw,audio,themes,groups,names,scores,songIndex};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else host.Reel=api
 })(typeof self!=='undefined'?self:null);
+
