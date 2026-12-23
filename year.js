@@ -291,6 +291,59 @@ function dateFor(start,offset){
  if(!Number.isFinite(t)||new Date(t).toISOString().slice(0,10)!==start)throw Error('Invalid date');
  return new Date(t+offset*86400000).toISOString().slice(0,10)
 }
+/* Only apply to a new, unscheduled Short after queue reconciliation. */
+const dailyOffsets=[];
+for(let a=1;a<6;a++)for(let b=1;b<6;b++)if(a!==b)dailyOffsets.push([a,b]);
+function dailyVisuals(day){
+ if(!Number.isInteger(day)||day<0)throw Error('Invalid day');
+ const start=day%6,[a,b]=dailyOffsets[Math.floor(day/6)%20];
+ return [start,(start+a)%6,(start+b)%6]
+}
+function prepareFutureShort(video){
+ if(!video||![1,2,3].includes(video.slot)||!Number.isInteger(video.day)||video.day<0)throw Error('FutureShort requires an identified Short slot and day');
+ const d=video.day,slot=video.slot,level=slot-1;
+ const labels=['Very easy','Medium','Hard'];
+ const q=(tag,prompt,items,answer,why,hint,kind='lines')=>({tag,q:prompt,board:{kind,items},answer:String(answer),why,hint});
+ const eq=(tag,a,op,b,answer,why)=>q(tag,'What is the answer?',[a+' '+op+' '+b+' = ?'],answer,why,'Work out the operation.');
+ let tasks;
+ if(level===0){
+  const a=1+d%9,b=1+Math.floor(d/9)%9,x=8+d%9,y=1+Math.floor(d/9)%7,m=2+d%8,n=2+Math.floor(d/8)%8;
+  tasks=[eq('Easy addition',a,'+',b,a+b,a+' + '+b+' = '+(a+b)),eq('Easy subtraction',x,'−',y,x-y,x+' − '+y+' = '+(x-y)),eq('Easy multiplication',m,'×',n,m*n,m+' × '+n+' = '+m*n)]
+ }else if(level===1){
+  const a=21+d%40,b=12+d*7%29,x=60+d%31,y=15+d*5%30,m=11+d%30,n=3+d%7;
+  tasks=[eq('Two-digit addition',a,'+',b,a+b,'Add the tens, then the ones. '+(a+b)+'.'),eq('Two-digit subtraction',x,'−',y,x-y,'Subtract the tens, then the ones. '+(x-y)+'.'),eq('Multiplication',m,'×',n,m*n,m+' groups of '+n+' = '+m*n+'.')]
+ }else{
+  const a=3+d%12,b=2+Math.floor(d/3)%8,c=2+d*5%9,x=3+d%15,m=3+d%7,n=2+Math.floor(d/5)%6;
+  const z=4+d%9,step=2+Math.floor(d/9)%7,inc=1+d%5;
+  tasks=[
+   q('Order of operations','Solve without a calculator',[a+' + '+b+' × '+c+' = ?'],a+b*c,'Multiply first: '+b+' × '+c+' = '+b*c+'. Then add '+a+'.','Multiplication comes first.'),
+   q('Missing number','Which number replaces the question mark?',['? × '+m+' + '+n+' = '+(x*m+n)],x,'Subtract '+n+', then divide by '+m+'. Answer '+x+'.','Undo the addition first.'),
+   q('Growing gaps','Find the next number',[z,z+step,z+2*step+inc,z+3*step+3*inc,'?'],z+4*step+6*inc,'The differences grow by '+inc+' each time; next add '+(step+3*inc)+'.','Look at the gaps.','cards')
+  ]
+ }
+ // Rotate the set within each difficulty, without changing its level.
+ const order=d%3;tasks=tasks.slice(order).concat(tasks.slice(0,order));
+ const rounds=tasks.map((r,i)=>{
+  const answer=Number(r.answer),distance=level===0?1:level===1?2:3;
+  const distractors=[answer+distance,answer+distance*2,answer-distance].filter(x=>x>=0&&x!==answer);
+  const position=(d+slot+i)%3,options=distractors.slice(0,2).map(String);
+  options.splice(position,0,r.answer);
+  return {...r,k:'future-arithmetic',level,options,letter:'ABC'[position],start:i*17,reveal:i*17+13,end:(i+1)*17,hintAt:i*17+6,voice:r.q,read:r.why}
+ });
+ const visualSkin=dailyVisuals(d)[slot-1];
+ const place=video.place||'Daily Challenge',date=d+1;
+ const hooks=[['Easy Math: Can You Get 3/3?','Quick Math Challenge','Three Easy Questions','Your 13-Second Math Test','Easy Mental Math','Can You Solve All 3?'],['Can You Do It in Your Head?','Mental Math: Beat the Timer','Three Mental Math Challenges','No Calculator Math Quiz','Can You Score 3/3?','Medium Math: 13 Seconds'],['Can You Solve This Without a Calculator?','Hard Math: Beat the Timer','Think Before You Answer','Three Tough Number Puzzles','Order of Operations Challenge','Hard Brain Teaser: Can You Get 3/3?']];
+ const hook=rounds[0].board.items.join(', ');
+ const title=hook+' | '+hooks[level][(d+slot)%6]+' #Shorts';
+ const topicTags=level===0?['easy math','addition','subtraction','multiplication','basic arithmetic']:level===1?['two digit addition','two digit subtraction','multiplication challenge','mental arithmetic']:['order of operations','missing number puzzle','number sequence','PEMDAS','hard math challenge'];
+ const tags=['math puzzle','mental math','brain teaser','math challenge','puzzle shorts','gujiai',...topicTags];
+ const hash=level===0?'#EasyMath #MentalMath':level===1?'#MentalMath #MathChallenge':'#BrainTeaser #NumberPuzzle';
+ const endings=['Comment your score out of 3.','Which round made you think the longest?','Challenge a friend to beat your score.','Try all three before checking the solutions.','Were you able to get all three right?','Share your score below without spoiling the answers.'];
+ const prompts=['Three quick arithmetic puzzles to sharpen your mental math.','Give your brain a short workout with two-digit arithmetic.','Put your number skills to the test with multi-step equations and a sequence.'];
+ const description='Can you solve '+hook+' before the timer runs out? '+prompts[level]+' Each round gives you 13 seconds, then shows the correct answer and the reasoning. Rounds today: '+rounds.map(r=>r.tag.toLowerCase()).join(', ')+'. '+endings[(d+slot)%endings.length]+'\n\n'+hash+' #MathPuzzle #Shorts';
+ return {...video,rounds,cues:[],duration:60,meta:{title,description,tags},cfg:{...video.cfg,visualDesign:'varied-v1',visualSkin,visualRotateRounds:false,difficulty:labels[level]},skin:visualSkin}
+}
+
 function vertical(canvas){
  const g=canvas.getContext('2d',{alpha:false}),unit=canvas.width/720;
  const show=typeof module!=='undefined'&&module.exports?require('./long.js'):host.PuzzleShow;
@@ -331,9 +384,94 @@ function vertical(canvas){
    })
   }
  }
+ // Varied short preset: opt-in. The old renderer and all calendar data remain intact.
+ const variedSkins=[
+  {name:'CHALKBOARD',bg:'#132b27',fg:'#fff9e6',accent:'#e9cf75',card:'#f0e9ce',dark:'#17362f',style:'row'},
+  {name:'GAME SHOW',bg:'#2b145d',fg:'#fff8ff',accent:'#ffcf52',card:'#fff5d5',dark:'#301654',style:'rail'},
+  {name:'NUMBER LAB',bg:'#edf5fa',fg:'#142a46',accent:'#167a9c',card:'#ffffff',dark:'#173354',style:'split'},
+  {name:'ARCADE',bg:'#0a152a',fg:'#e5f7ff',accent:'#5df4d0',card:'#ddfcf8',dark:'#0a2033',style:'tiles'},
+  {name:'QUIZ TICKET',bg:'#e9dcc8',fg:'#382b21',accent:'#a64b34',card:'#fff9ec',dark:'#382b21',style:'ticket'},
+  {name:'SPEED ROUND',bg:'#6e244a',fg:'#fff8ec',accent:'#ffc8a3',card:'#fff3df',dark:'#462139',style:'stack'}
+ ];
+ function varied(v,sec,i,s,solved){
+  const k=variedSkins[(Number(v.cfg?.visualSkin??v.skin??0)+(v.cfg?.visualRotateRounds===false?0:Math.min(i,2)))%6],hot=solved?'#66e4ba':k.accent;
+  rect(0,0,720,1280,0,k.bg);
+  // Strongly different page motifs; essential content stays within x55–620, y72–928.
+  if(k.style==='row'){g.strokeStyle='#6b8c7934';g.lineWidth=2;for(let y=320;y<900;y+=58){g.beginPath();g.moveTo(0,y);g.lineTo(720,y);g.stroke()}}
+  if(k.style==='rail'){rect(0,0,32,1280,0,k.accent);rect(625,0,95,1280,0,'#1b103d');rect(45,305,575,565,35,'#413081')}
+  if(k.style==='split'){rect(0,0,720,303,0,'#d7e8f4');rect(0,328,720,415,0,'#c9e6ef');rect(35,0,9,950,0,k.accent)}
+  if(k.style==='tiles'){g.strokeStyle='#5df4d019';g.lineWidth=2;for(let y=0;y<1280;y+=50){g.beginPath();g.moveTo(0,y);g.lineTo(720,y);g.stroke()}for(let x=0;x<720;x+=50){g.beginPath();g.moveTo(x,0);g.lineTo(x,1280);g.stroke()}}
+  if(k.style==='ticket'){rect(30,40,660,925,35,'#f9f0e1');for(let x=52;x<669;x+=26){rect(x,318,13,3,1,'#c8af97');rect(x,705,13,3,1,'#c8af97')}}
+  if(k.style==='stack'){rect(0,315,720,655,0,'#55213c');rect(60,0,11,1280,0,k.accent);rect(91,70,485,67,9,'#8b335c')}
+  label('@Gujiai',335,64,28,k.fg,400);
+  label(k.name,335,107,30,k.style==='ticket'?k.accent:k.fg,490);
+  if(i===3){
+   label('SCORE CHECK',335,184,47,k.fg,520);
+   v.rounds.forEach((q,j)=>{
+    const y=275+j*192;rect(75,y,520,154,k.style==='ticket'?8:28,k.card);
+    label((j+1)+' · '+q.tag,335,y+38,25,k.dark,475);
+    label(q.letter+' · '+q.answer,335,y+99,49,k.dark,475)
+   });
+   label('How many did you solve?',335,906,34,k.fg,550);return;
+  }
+  const r=v.rounds[i],isRail=k.style==='rail'||k.style==='stack';
+  // Answer and timer are deliberately above the puzzle instead of below the UI overlay.
+  const status=solved?'ANSWER '+r.letter+'  ·  '+r.answer:Math.ceil(13-s)+' SEC   /   '+(i+1)+' OF 3';
+  const statusFill=solved?'#66e4ba':k.accent;
+  rect(78,133,514,65,k.style==='ticket'?7:32,statusFill);
+  label(status,335,166,35,solved?'#113d35':(k.style==='split'||k.style==='ticket'?'#ffffff':k.dark),480);
+  multiline(r.q,335,257,42,k.fg,545,2);
+  const eq=r.board.kind==='lines'&&r.board.items.length===1?String(r.board.items[0]).match(/^\s*(\d+)\s*([+−–×*\-])\s*(\d+)\s*=\s*\?\s*$/):null;
+  const answer=solved?r.answer:'?';
+  function mathBoard(cx,cy){
+   const [,a,op,b]=eq;
+   if(k.style==='row'){
+    rect(53,329,565,346,28,'#183b31');g.strokeStyle='#d5bc6b';g.lineWidth=3;g.strokeRect(70,346,531,310);
+    label(a+' '+op+' '+b,cx,463,84,'#fff6ce',510);label('= '+answer,cx,578,70,hot,490);
+   }else if(k.style==='rail'||k.style==='stack'){
+    const left=250,sy=405;
+    label(a,left+40,sy,78,k.dark,200);label(op,left-96,sy+94,54,k.dark,90);label(b,left+40,sy+94,78,k.dark,200);
+    rect(135,sy+151,232,5,2,k.dark);label(answer,left+40,sy+211,71,k.dark,170);
+   }else if(k.style==='split'){
+    [a,op,b].forEach((value,j)=>{const x=158+j*177;g.beginPath();g.arc(x,442,j===1?44:75,0,Math.PI*2);g.fillStyle=j===1?'#167a9c':'#d7e8f4';g.fill();label(value,x,442,j===1?47:66,j===1?'#fff':k.dark,135)});
+    label('= '+answer,cx,579,79,k.dark,510)
+   }else if(k.style==='tiles'){
+    rect(55,330,560,345,12,'#102b3e');g.strokeStyle='#5df4d0';g.lineWidth=4;g.strokeRect(65,340,540,325);
+    label(a+' '+op+' '+b,cx,457,92,'#e5f7ff',510);label('= '+answer,cx,575,83,hot,510)
+   }else{
+    label(a+' '+op+' '+b,cx,450,86,k.dark,510);
+    for(let j=0;j<20;j++)rect(76+j*26,531,12,3,1,'#c8af97');
+    rect(219,554,232,91,8,'#ede2cb');label(answer,cx,599,68,k.dark,203)
+   }
+  }
+  if(isRail){
+   rect(56,335,388,385,25,k.card);
+   if(eq)mathBoard(250,524);else{g.save();g.translate(250,524);g.scale(.64,.64);g.translate(-360,-492);drawBoard(r,solved);g.restore()}
+   r.options.forEach((opt,n)=>{
+    const x=458,y=347+n*127,yes=solved&&opt===r.answer;
+    rect(x,y,147,111,k.style==='stack'?8:25,yes?'#66e4ba':k.card);
+    label('ABC'[n],x+73,y+31,24,k.dark,115);label(opt,x+73,y+73,35,k.dark,125)
+   })
+  }else{
+   const bw=k.style==='ticket'?556:566, bx=335-bw/2;
+   rect(bx,330,bw,345,k.style==='tiles'?8:k.style==='ticket'?5:30,k.card);
+   if(eq)mathBoard(335,501);else{g.save();g.translate(335,501);g.scale(.88,.88);g.translate(-360,-492);drawBoard(r,solved);g.restore()}
+   r.options.forEach((opt,n)=>{
+    const x=66+n*179,y=k.style==='tiles'?710+(n===1?-12:12):719,yes=solved&&opt===r.answer;
+    rect(x,y,166,101,k.style==='tiles'?8:k.style==='ticket'?6:28,yes?'#66e4ba':k.card);
+    label('ABC'[n],x+83,y+27,23,k.dark,148);label(opt,x+83,y+67,37,k.dark,148)
+   })
+  }
+  const y=isRail?754:843;
+  rect(78,y,514,10,5,k.style==='ticket'?'#c3ab97':'#828a9b');
+  rect(78,y,514*Math.max(0,solved?(17-s)/4:(13-s)/13),10,5,hot);
+  multiline(solved?r.why:s>=6?r.hint:'Pick A, B or C',335,isRail?845:904,26,k.fg,535,2);
+ }
+
  return (v,t)=>{
   const sec=Math.max(0,Math.min(59.999,t)),i=Math.floor(sec/17),s=sec%17,solved=s>=13;
   g.setTransform(unit,0,0,unit,0,0);
+  if(v.cfg?.visualDesign==='varied-v1')return varied(v,sec,i,s,solved);
   const grad=g.createLinearGradient(0,0,690,1200);grad.addColorStop(0,['#334982','#15605C','#873A57','#64479B','#29567E','#70502F'][v.skin]);grad.addColorStop(1,'#0D1124');rect(0,0,720,1280,0,grad);
   label('@Gujiai',360,73,36,gold,300);
   if(i===3){
@@ -362,6 +500,6 @@ function vertical(canvas){
   label(v.place,360,1185,26,'#B6C5DE',500)
  }
 }
-const api={make,dateFor,slots,release,groups,vertical};
+const api={make,dateFor,slots,release,groups,vertical,dailyVisuals,prepareFutureShort};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else host.YearClub=api
 })(typeof self!=='undefined'?self:null);
