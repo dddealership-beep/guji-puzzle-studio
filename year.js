@@ -296,13 +296,18 @@ const dailyOffsets=[];
 for(let a=1;a<6;a++)for(let b=1;b<6;b++)if(a!==b)dailyOffsets.push([a,b]);
 function dailyVisuals(day){
  if(!Number.isInteger(day)||day<0)throw Error('Invalid day');
- const start=day%6,[a,b]=dailyOffsets[Math.floor(day/6)%20];
- return [start,(start+a)%6,(start+b)%6]
+ if(day<4||day===7){const start=day%6,[a,b]=dailyOffsets[Math.floor(day/6)%20];return [start,(start+a)%6,(start+b)%6]}
+ // New approved art directions first; keep original six in rotation. Shift the order
+ // after each six-day block so consecutive days and weekly patterns differ.
+ const d=day-4-(day>7?1:0),cycle=Math.floor(d/6),offset=d%6;
+ const order=[6,7,8,9,10,11,12,13,14,15,16,17,0,1,2,3,4,5];
+ return [0,1,2].map(j=>order[(offset*3+j+cycle*5)%18])
 }
 function prepareFutureShort(video){
  if(!video||![1,2,3].includes(video.slot)||!Number.isInteger(video.day)||video.day<0)throw Error('FutureShort requires an identified Short slot and day');
  const d=video.day,slot=video.slot,level=slot-1;
  const labels=['Very easy','Medium','Hard'];
+ const visualSkin=dailyVisuals(d)[slot-1];
  const q=(tag,prompt,items,answer,why,hint,kind='lines')=>({tag,q:prompt,board:{kind,items},answer:String(answer),why,hint});
  const eq=(tag,a,op,b,answer,why)=>q(tag,'What is the answer?',[a+' '+op+' '+b+' = ?'],answer,why,'Work out the operation.');
  let tasks;
@@ -337,6 +342,21 @@ function prepareFutureShort(video){
  }
  // Rotate the set within each difficulty, without changing its level.
  const order=d%3;tasks=tasks.slice(order).concat(tasks.slice(0,order));
+ // Match the approved fruit and pyramid examples with distinct, solvable
+ // puzzle structures, without lowering the approved slot difficulty.
+ if(visualSkin===10){
+  const a=level===0?1+d%9:2+d+(level*5),b=level===0?1+Math.floor(d/9)%9:3+Math.floor(d/9)+slot,m=level===0?1:level===1?2:3,n=level===0?1:level===1?3:2;
+  const ans=a*m+b*n;
+  const aLine='2 apples = '+(2*a),bLine='2 pears = '+(2*b),ask=m+' apple'+(m===1?'':'s')+' + '+n+' pear'+(n===1?'':'s')+' = ?';
+  tasks[0]=q('Fruit values','Find the value of the fruit.',[aLine,bLine,ask],ans,'Apple = '+a+', pear = '+b+'. Total '+ans+'.','Divide each pair by 2.','fruit');
+  tasks[0].board.fruit={a,b,m,n};
+ }else if(visualSkin===17){
+  const a=level===0?1+d%9:(level===1?10:21)+d,b=level===0?1+Math.floor(d/9)%9:(level===1?6:11)+d%11,c=level===0?1+Math.floor(d/81): (level===1?8:13)+Math.floor(d/8);
+  const upper=a+b+c+b;
+  // Missing top is obtained by adding adjacent values. The large-base hard
+  // numbers keep the third daily slot an arithmetic challenge.
+  tasks[0]=q('Number pyramid','Add neighbors to find the top.',[a,b,c,a+b,b+c,'?'],upper, (a+b)+' + '+(b+c)+' = '+upper+'.',level===2?'Build both middle blocks first.':'Add the two blocks below.','pyramid');
+ }
  const rounds=tasks.map((r,i)=>{
   const answer=Number(r.answer),distance=level===0?1:level===1?2:3;
   const distractors=[answer+distance,answer+distance*2,answer-distance].filter(x=>x>=0&&x!==answer);
@@ -344,13 +364,13 @@ function prepareFutureShort(video){
   options.splice(position,0,r.answer);
   return {...r,k:'future-arithmetic',level,options,letter:'ABC'[position],start:i*17,reveal:i*17+13,end:(i+1)*17,hintAt:i*17+6,voice:r.q,read:r.why}
  });
- const visualSkin=dailyVisuals(d)[slot-1];
  const place=video.place||'Daily Challenge',date=d+1;
  const hooks=[['Easy Math: Can You Get 3/3?','Quick Math Challenge','Three Easy Questions','Your 13-Second Math Test','Easy Mental Math','Can You Solve All 3?'],['Can You Do It in Your Head?','Mental Math: Beat the Timer','Three Mental Math Challenges','No Calculator Math Quiz','Can You Score 3/3?','Medium Math: 13 Seconds'],['Can You Solve This Without a Calculator?','Hard Math: Beat the Timer','Think Before You Answer','Three Tough Number Puzzles','Order of Operations Challenge','Hard Brain Teaser: Can You Get 3/3?']];
- const hook=rounds[0].board.items.join(', ');
+ const first=rounds[0].board;
+ const hook=first.kind==='fruit'?'Fruit Math: '+first.items.slice(0,2).join(', '):first.kind==='pyramid'?'Number Pyramid: '+first.items.slice(0,3).join(', '):first.items.join(', ');
  const title=hook+' | '+hooks[level][(d+slot)%6]+' #Shorts';
  const topicTags=level===0?['easy math','addition','subtraction',d>=31?'division':'multiplication','basic arithmetic']:level===1?(d>=31?['three digit addition','three digit subtraction','missing number puzzle','mental arithmetic']:['two digit addition','two digit subtraction','multiplication challenge','mental arithmetic']):['order of operations','missing number puzzle','number sequence','PEMDAS','hard math challenge'];
- const tags=['math puzzle','mental math','brain teaser','math challenge','puzzle shorts','gujiai',...topicTags];
+ const tags=['math puzzle','mental math','brain teaser','math challenge','puzzle shorts','gujiai',...topicTags,...(first.kind==='fruit'?['fruit math puzzle']:first.kind==='pyramid'?['number pyramid']:[])];
  const hash=level===0?'#EasyMath #MentalMath':level===1?'#MentalMath #MathChallenge':'#BrainTeaser #NumberPuzzle';
  const endings=['Comment your score out of 3.','Which round made you think the longest?','Challenge a friend to beat your score.','Try all three before checking the solutions.','Were you able to get all three right?','Share your score below without spoiling the answers.'];
  const prompts=['Three quick arithmetic puzzles to sharpen your mental math.',d>=31?'Give your brain a short workout with mental arithmetic and a missing number.':'Give your brain a short workout with two-digit arithmetic.','Put your number skills to the test with multi-step equations and a sequence.'];
@@ -407,8 +427,173 @@ function vertical(canvas){
   {name:'QUIZ TICKET',bg:'#e9dcc8',fg:'#382b21',accent:'#a64b34',card:'#fff9ec',dark:'#382b21',style:'ticket'},
   {name:'SPEED ROUND',bg:'#6e244a',fg:'#fff8ec',accent:'#ffc8a3',card:'#fff3df',dark:'#462139',style:'stack'}
  ];
+ // Twelve separately approved visual identities. The actual question, options, timer,
+ // difficulty and answer are still supplied by the existing verified catalog.
+ const conceptSkins=[
+  ['SWISS EDITORIAL','#f2efe8','#151616','#e73d33','#ffffff','THINK FAST.'],
+  ['3D TOY BLOCKS','#a6dcff','#163963','#f5bd38','#ffffff','LET’S PLAY!'],
+  ['DETECTIVE FILE','#e2d4b8','#48382e','#b34a3b','#f8f2de','THE MISSING NUMBER'],
+  ['SPACE EXPEDITION','#10132e','#e8efff','#bca4ee','#172040','ORBIT THE ANSWER'],
+  ['FRUIT MARKET','#ffe7ad','#315a38','#c94842','#fff8dd','FRUIT MATH'],
+  ['SPORTS SCOREBOARD','#251a1b','#f6e5c4','#f59246','#303438','FINAL SHOT'],
+  ['STAINED GLASS','#162832','#fff6df','#e4b760','#142731','FIND THE PATTERN'],
+  ['UNDERWATER','#104e70','#e6fdfb','#a1e5eb','#124a69','DIVE IN'],
+  ['METRO LINE','#f7f7f1','#24313b','#275e9a','#ffffff','NEXT STOP?'],
+  ['GRAND ART DECO','#682f3e','#f6e5cf','#c69970','#f3e1c4','THE GRAND RIDDLE'],
+  ['ZEN INK','#eee4cf','#233a35','#b14335','#f3ead7','ONE MINDFUL PUZZLE'],
+  ['CUT-PAPER PYRAMID','#ffcfaa','#573a44','#9b4f78','#fcf0dc','CLIMB THE PYRAMID']
+ ];
+ function concept(v,sec,i,s,solved,index){
+  const [name,bg,fg,ac,card,headline]=conceptSkins[index],r=v.rounds[Math.min(i,2)],green='#66e4ba';
+  const dark=[0,1,2,4,8,10,11].includes(index),panelInk=[3,5,6,7].includes(index)?fg:index===9?'#682f3e':fg;
+  const titleY=245, cx=334, eqText=r.board.items.map(String).join(r.board.kind==='cards'?'  •  ':' ');
+  const simple=r.board.kind==='lines'&&eqText.match(/^\s*(\d+)\s*([+−–×÷*\-])\s*(\d+)\s*=\s*\?\s*$/);
+  const items=r.board.items.map(String),a=simple?.[1],op=simple?.[2],b=simple?.[3];
+  function circle(x,y,rad,c,stroke,width=3){g.beginPath();g.arc(x,y,rad,0,Math.PI*2);g.fillStyle=c;g.fill();if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke()}}
+  function polygon(ps,c,stroke,width=2){g.beginPath();ps.forEach(([x,y],j)=>j?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=c;g.fill();if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke()}}
+  function line(ps,c,w=3){g.beginPath();ps.forEach(([x,y],j)=>j?g.lineTo(x,y):g.moveTo(x,y));g.strokeStyle=c;g.lineWidth=w;g.stroke()}
+  function arc(x,y,rx,ry,c,w=3){g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.strokeStyle=c;g.lineWidth=w;g.stroke()}
+  function type(text,x,y,size,c,max=550,face='serif',weight=700){
+   g.textAlign='center';g.textBaseline='middle';g.fillStyle=c;
+   g.font=weight+' '+size+'px '+face;
+   const width=g.measureText(String(text)).width;if(width>max)g.font=weight+' '+Math.floor(size*max/width)+'px '+face;
+   g.fillText(String(text),x,y)
+  }
+  function grad(c1,c2){const gr=g.createLinearGradient(0,0,0,1280);gr.addColorStop(0,c1);gr.addColorStop(1,c2);rect(0,0,720,1280,0,gr)}
+  const answer=solved?r.answer:'?';
+  function formula(x,y,color,size=76,max=550){if(simple){label(a+' '+op+' '+b,x,y,size,color,max);label('= '+answer,x,y+105,size*.86,color,max)}else if(r.board.kind==='cards'){const n=items.length,step=520/n;items.forEach((value,j)=>{let xx=x+(j-(n-1)/2)*step;rect(xx-step*.44,y-48,step*.88,96,12,value==='?'?ac:card);label(value==='?'&&solved?answer:value,xx,y,46,value==='?'?'#18222b':panelInk,step*.82)})}else{multiline(solved?eqText.replace('?',answer):eqText,x,y+20,size*.78,color,max,3)}}
+  // Distinct motifs and geometry, not simply palette swaps.
+  rect(0,0,720,1280,0,bg);
+  switch(index){
+   case 0:
+    rect(38,151,572,8,0,ac);rect(38,997,572,5,0,fg);break;
+   case 1:
+    grad('#91d7ff','#effbff');circle(585,338,140,'#d7f0ff');circle(75,1050,175,'#c8edff');break;
+   case 2:
+    for(let j=0;j<90;j++){const x=(j*137+17)%720,y=(j*317+54)%1280;rect(x,y,2,3,0,'#cbbca1')}
+    rect(34,150,590,810,7,card);line([[48,319],[609,319]],'#a8977b');line([[48,690],[609,690]],'#a8977b');break;
+   case 3:
+    grad('#090b22','#25264c');for(let j=0;j<100;j++){let x=(j*127+13)%720,y=(j*233+27)%1280;circle(x,y,j%7===0?2.3:1.2,j%3===0?'#bbc8e8':'#53608b')}
+    [164,144,122,102].forEach((radius,j)=>circle(540,277,radius,['#2d305b','#3a3b71','#6557a0','#8576bf'][j]));
+    arc(540,287,194,61,'#bfabea',4);break;
+   case 4:
+    for(let j=0;j<10;j++){rect(j*80,159,40,28,0,ac);rect(j*80+40,159,40,28,0,'#fff5d5')}
+    rect(30,320,600,350,18,card);break;
+   case 5:
+    for(let y=0;y<1280;y+=55)rect(0,y,720,48,0,(y/55)%2?'#281e20':'#251a1b');
+    circle(330,1034,74,'#e1853d','#38261d',5);line([[256,1034],[404,1034]],'#38261d',5);arc(330,1034,37,74,'#38261d',5);break;
+   case 6:
+    polygon([[0,0],[720,0],[490,430],[0,526]],'#2e7775',bg,13);polygon([[0,526],[490,430],[720,660],[0,1060]],'#e4b760',bg,13);polygon([[0,1060],[720,660],[720,1280],[315,1280]],'#b84958',bg,13);polygon([[0,1060],[315,1280],[0,1280]],'#355580',bg,13);break;
+   case 7:
+    grad('#279cae','#063d61');for(let j=0;j<4;j++)polygon([[j*190,0],[j*190+35,0],[j*190+180,520],[j*190+118,520]],'#59bfc7');
+    for(let j=0;j<35;j++)arc((j*197+19)%720,90+(j*279)%1140,3+j%9,3+j%9,'#94dadd',1.5);
+    for(let x of [38,83,590,640])line([[x,1280],[x-12,1180],[x+10,1100],[x-8,1032]],'#33787a',12);break;
+   case 8:
+    rect(35,155,580,6,0,ac);break;
+   case 9:
+    for(let k=0;k<8;k++)line([[0,210+k*41],[360,20+k*41],[720,210+k*41]],ac,2);
+    rect(36,155,582,810,4,card);g.strokeStyle=ac;g.lineWidth=6;g.strokeRect(43,162,568,796);
+    for(let x of [62,592])for(let y of [187,935]){circle(x,y,10,'#682f3e');circle(x,y,4,ac)}
+    break;
+   case 10:
+    circle(489,255,124,'#bd493c');polygon([[0,415],[160,248],[276,388],[428,228],[720,442],[720,540],[0,540]],'#929d97');
+    polygon([[0,505],[195,372],[375,489],[560,370],[720,490],[720,650],[0,650]],'#5d746e');break;
+   case 11:
+    grad('#ffbc8f','#ffd9b6');polygon([[0,638],[167,470],[330,630],[510,430],[720,650],[720,1280],[0,1280]],'#e69583');
+    polygon([[0,849],[210,651],[442,805],[580,600],[720,765],[720,1280],[0,1280]],'#984e76');
+    polygon([[0,1010],[201,850],[420,990],[590,780],[720,900],[720,1280],[0,1280]],'#563b68');break
+  }
+  const headerFG=index===9?fg:index===6?'#fff':fg;
+  label('@Gujiai',cx,51,28,headerFG,325);
+  label(name,cx,89,26,headerFG,565);
+  const status=solved?'ANSWER '+r.letter+' · '+r.answer:Math.ceil(13-s)+' SEC  /  '+(i+1)+' OF 3';
+  // Distinct circular clock marker plus prominent clear answer above the puzzle.
+  const hot=solved?green:ac,stColor=solved?'#123d35':[0,2,4,5,8,10,11].includes(index)?'#fff':'#142537';
+  const stFill=solved?green:ac;
+  if(i===3){
+   rect(45,180,580,708,index===9?4:24,card);
+   label('SCORE CHECK',cx,239,49,panelInk,530);
+   v.rounds.forEach((q,j)=>{let yy=385+j*174;line([[85,yy+71],[583,yy+71]],ac,2);label((j+1)+' · '+q.tag,cx,yy-44,24,panelInk,500);label(q.letter+' · '+q.answer,cx,yy+19,64,panelInk,485)});
+   label('How many did you solve?',cx,847,32,panelInk,525);return
+  }
+  rect(86,109,496,65,21,stFill);
+  label(status,cx,141,34,stColor,470);
+  const styleTitle=[2,4,9,10].includes(index);
+  const onPanel=index===9?'#682f3e':fg;
+  type(headline,cx,titleY,index===2||index===11?44:52,onPanel,570,styleTitle?'Georgia, DejaVu Serif, serif':'Arial, DejaVu Sans, sans-serif');
+  multiline(r.q,cx,302,29,index===3?'#e4e9ff':index===10?'#203b36':onPanel,568,2);
+  if(index===0){
+   if(simple){label(a,155,446,150,fg,210);label(op,333,446,74,ac,120);label(b,510,446,145,fg,220);line([[57,541],[610,541]],fg,6);label('= '+answer,cx,602,78,ac,530)}
+   else formula(cx,458,fg,86,540);
+  }else if(index===1){
+   if(simple){[a,b].forEach((val,j)=>{let x=j?379:67,c=j?'#ff7a66':'#ffcf4b';rect(x+9,370+16,220,171,31,j?'#c74d40':'#d39820');rect(x,370,220,171,31,c);g.strokeStyle='#fff9';g.lineWidth=4;g.strokeRect(x+14,384,192,140);label(val,x+110,455,90,fg,190)});label(op,cx,455,59,fg,78);rect(235,575,201,83,22,'#67cdbc');label(answer,cx,617,65,fg,190)}
+   else{rect(56,354,560,311,32,'#d4f0ff');formula(cx,468,fg,70)}
+  }else if(index===2){
+   type('CASE FILE  ·  '+(i+1),cx,362,26,ac,530,'monospace');
+   if(simple){type(a+' '+op+' '+b,cx,455,76,fg,535,'Georgia, DejaVu Serif, serif');type('= '+answer,cx,570,65,ac,530,'Georgia, DejaVu Serif, serif')}
+   else formula(cx,464,fg,65);
+   rect(82,623,224,45,6,ac);label(solved?'SOLVED':'UNSOLVED',194,645,23,'#fffdf5',205);
+  }else if(index===3){
+   rect(52,347,569,319,38,'#121935');g.strokeStyle='#8098ca';g.lineWidth=3;g.strokeRect(68,362,537,289);
+   label('MISSION EQUATION',cx,393,22,'#a7bde6',490);formula(cx,475,fg,78);
+  }else if(index===4){
+   function apple(x,y){circle(x-12,y,31,'#d34a3c');circle(x+11,y,31,'#e75647');line([[x,y-28],[x+5,y-50]],'#65452c',4);g.fillStyle='#438046';g.beginPath();g.ellipse(x+19,y-40,19,9,-.35,0,Math.PI*2);g.fill()}
+   if(r.board.kind==='fruit'){
+    const {a,b,m,n}=r.board.fruit;
+    function pear(x,y){circle(x,y+5,23,'#99a93d');circle(x,y-15,17,'#b3c453');line([[x,y-30],[x+3,y-43]],'#78532f',4)}
+    for(let j=0;j<3;j++)rect(57,345+j*103,556,86,13,'#fff8dd');
+    g.save();g.translate(101,388);g.scale(.68,.68);apple(0,0);g.restore();label('× 2 = '+(a*2),360,388,49,fg,465);
+    pear(101,491);label('× 2 = '+(b*2),360,491,49,fg,465);
+    g.save();g.translate(91,594);g.scale(.55,.55);apple(0,0);g.restore();
+    label('× '+m,159,594,31,fg,94);label('+',230,594,38,fg,75);pear(286,594);label('× '+n,351,594,31,fg,94);label('= '+answer,497,594,47,ac,187);
+   }else if(simple){apple(100,409);apple(565,409);label(a,188,410,73,fg,125);label(op,cx,410,52,ac,105);label(b,480,410,73,fg,125);line([[64,473],[604,473]],'#d9ba84',3);rect(151,503,366,119,17,'#f2dfb6');label('= '+answer,cx,562,71,ac,350)}
+   else{apple(103,377);apple(566,377);formula(cx,485,fg,64)}
+  }else if(index===5){
+   rect(46,345,577,320,4,'#16191a');g.strokeStyle=ac;g.lineWidth=5;g.strokeRect(48,347,573,316);
+   if(simple){type('HOME',158,390,23,fg,160,'monospace');type('AWAY',510,390,23,fg,160,'monospace');type(a,158,469,95,ac,192,'monospace');type(op,cx,469,55,fg,110,'monospace');type(b,510,469,95,ac,192,'monospace');rect(92,555,484,76,3,'#303438');type('ANSWER = '+answer,cx,593,42,fg,465,'monospace')}
+   else formula(cx,463,ac,73);
+  }else if(index===6){
+   rect(51,345,567,316,22,'#142731');g.strokeStyle='#fff6df';g.lineWidth=3;g.strokeRect(63,359,543,288);
+   if(simple){[a,op,b].forEach((val,j)=>{const xx=150+j*183;polygon([[xx,395],[xx+70,435],[xx+70,505],[xx,546],[xx-70,505],[xx-70,435]],['#64b4ac','#e9bf68','#da6974'][j]);label(val,xx,470,60,'#142731',126)});label('= '+answer,cx,602,67,fg,520)}
+   else if(r.board.kind==='cards'){let n=items.length,step=530/n;items.forEach((val,j)=>{let x=cx+(j-(n-1)/2)*step;polygon([[x,415],[x+step*.45,448],[x+step*.45,500],[x,533],[x-step*.45,500],[x-step*.45,448]],['#64b4ac','#e9bf68','#da6974','#8cb3d3'][j%4]);label(val==='?'&&solved?answer:val,x,472,45,'#142731',step*.8)});label('WHAT COMES NEXT?',cx,594,31,fg,535)}
+   else formula(cx,465,fg,75);
+  }else if(index===7){
+   rect(56,345,559,329,38,card);
+   if(simple){circle(173,437,85,'#1b748d',ac,4);circle(494,437,85,'#1b748d',ac,4);label(a,173,437,70,fg,153);label(op,cx,437,64,fg,100);label(b,494,437,70,fg,153);circle(cx,589,68,'#124060',ac,3);label(answer,cx,589,59,fg,124)}
+   else formula(cx,478,fg,73);
+  }else if(index===8){
+   if(simple){line([[130,398],[130,505],[534,505],[534,398]],ac,17);line([[130,398],[130,505],[534,505],[534,398]],'#fff',3);circle(130,398,62,'#fff',ac,7);circle(534,398,62,'#fff',ac,7);label(a,130,398,56,fg,108);label(b,534,398,56,fg,108);label(op,cx,505,52,ac,100);circle(cx,608,55,'#fff',ac,7);label(answer,cx,608,55,fg,100)}
+   else if(r.board.kind==='cards'){let n=items.length,step=520/n,pts=items.map((_,j)=>[cx+(j-(n-1)/2)*step,j%2?513:405]);line(pts,ac,14);pts.forEach(([x,y],j)=>{circle(x,y,step*.4,'#fff',ac,5);label(items[j]==='?'&&solved?answer:items[j],x,y,45,fg,step*.7)});label('NEXT STATION?',cx,620,27,ac)}
+   else{line([[73,404],[73,612],[600,612]],ac,10);formula(cx,467,fg,74)}
+  }else if(index===9){
+   line([[85,351],[584,351]],ac,3);
+   if(simple){type(a+' '+op+' '+b,cx,456,89,'#3e2e33',535,'Georgia, DejaVu Serif, serif');type('= '+answer,cx,566,74,'#682f3e',530,'Georgia, DejaVu Serif, serif')}
+   else formula(cx,468,'#682f3e',76);
+   line([[85,653],[584,653]],ac,3);
+  }else if(index===10){
+   rect(52,356,565,318,5,card);
+   if(simple){type(a+' '+op+' '+b,cx,456,85,fg,535,'Georgia, DejaVu Serif, serif');type('= '+answer,cx,566,69,ac,530,'Georgia, DejaVu Serif, serif')}
+   else formula(cx,468,fg,73);
+  }else if(index===11){
+   function tile(x,y,z,w=126){polygon([[x-w/2+7,y-50+9],[x+w/2+7,y-50+9],[x+w/2-3,y+50+9],[x-w/2+17,y+50+9]],'#4b3b56');polygon([[x-w/2,y-50],[x+w/2,y-50],[x+w/2-10,y+50],[x-w/2+10,y+50]],card);label(z,x,y,55,fg,w-18)}
+   if(r.board.kind==='pyramid'){tile(cx,389,answer,148);tile(246,507,r.level===2&&!solved?'…':items[3],153);tile(422,507,r.level===2&&!solved?'…':items[4],153);tile(158,626,items[0],153);tile(334,626,items[1],153);tile(510,626,items[2],153)}else if(simple){tile(cx,403,answer,178);tile(173,568,a,175);tile(495,568,b,175);label(op,cx,568,67,'#fff4dc',105);line([[173,503],[284,453]],'#735071',3);line([[495,503],[384,453]],'#735071',3)}
+   else if(r.board.kind==='cards'){let n=items.length,step=520/n;items.forEach((val,j)=>tile(cx+(j-(n-1)/2)*step,450+(j%2)*77,val==='?'&&solved?answer:val,step*.88));label('NEXT NUMBER?',cx,635,30,'#fff3dc',535)}
+   else{rect(55,354,560,312,17,card);formula(cx,466,fg,70)}
+  }
+  // Existing choices and hints remain fully legible above the mobile title overlay.
+  const optCard=index===5?'#303438':index===3?'#172040':index===6?'#142731':index===7?'#104362':card;
+  const optInk=[3,5,6,7].includes(index)?fg:panelInk;
+  r.options.forEach((o,j)=>{let x=54+j*185,yes=solved&&o===r.answer;rect(x,711,172,111,[0,2,5,8,9,10].includes(index)?6:24,yes?green:optCard);label('ABC'[j],x+86,740,23,yes?'#123d35':optInk,150);label(o,x+86,785,40,yes?'#123d35':optInk,150)});
+  let p=Math.max(0,Math.min(1,solved?(17-s)/4:(13-s)/13));
+  rect(70,854,526,9,4,[0,1,2,4,8,9,10].includes(index)?'#c2baae':'#81888c');rect(70,854,526*p,9,4,hot);
+  const hintBG=index===4||index===10||index===9||index===11||index===6?card:bg;
+  rect(42,875,585,76,12,hintBG);
+  multiline(solved?r.why:s>=6?r.hint:'Pick A, B or C',cx,912,26,panelInk===fg?([3,5,6,7].includes(index)?fg:fg):panelInk,552,2);
+ }
  function varied(v,sec,i,s,solved){
-  const k=variedSkins[(Number(v.cfg?.visualSkin??v.skin??0)+(v.cfg?.visualRotateRounds===false?0:Math.min(i,2)))%6],hot=solved?'#66e4ba':k.accent;
+  const skin=Number(v.cfg?.visualSkin??v.skin??0);
+  if(skin>=6&&skin<18)return concept(v,sec,i,s,solved,skin-6);
+  const k=variedSkins[(skin+(v.cfg?.visualRotateRounds===false?0:Math.min(i,2)))%6],hot=solved?'#66e4ba':k.accent;
   rect(0,0,720,1280,0,k.bg);
   // Strongly different page motifs; essential content stays within x55–620, y72–928.
   if(k.style==='row'){g.strokeStyle='#6b8c7934';g.lineWidth=2;for(let y=320;y<900;y+=58){g.beginPath();g.moveTo(0,y);g.lineTo(720,y);g.stroke()}}
