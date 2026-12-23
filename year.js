@@ -321,6 +321,20 @@ function prepareFutureShort(video){
    q('Growing gaps','Find the next number',[z,z+step,z+2*step+inc,z+3*step+3*inc,'?'],z+4*step+6*inc,'The differences grow by '+inc+' each time; next add '+(step+3*inc)+'.','Look at the gaps.','cards')
   ]
  }
+ // The extended season starts with new arithmetic ranges and new division/missing-number formats.
+ if(d>=31){
+  const k=d-31;
+  if(level===0){
+   const a=10+k%11,b=1+Math.floor(k/11),x=18+Math.floor(k/9),y=1+k%9,m=2+k%10,n=2+Math.floor(k/10);
+   tasks=[eq('Easy addition',a,'+',b,a+b,a+' + '+b+' = '+(a+b)),eq('Easy subtraction',x,'−',y,x-y,x+' − '+y+' = '+(x-y)),eq('Easy division',m*n,'÷',m,n,m+' × '+n+' = '+m*n)]
+  }else if(level===1){
+   const a=101+k,b=12+k%29,x=120+k,y=20+k%19,m=25+k,n=12+k%25;
+   tasks=[eq('Three-digit addition',a,'+',b,a+b,'Add in parts. '+a+' plus '+b+' equals '+(a+b)+'.'),eq('Three-digit subtraction',x,'−',y,x-y,'Subtract '+y+' from '+x+'. Answer '+(x-y)+'.'),q('Missing addend','Which number replaces the question mark?',['? + '+n+' = '+(m+n)],m,'Subtract '+n+' from '+(m+n)+'. Answer '+m+'.','Work backwards.')]
+  }else{
+   const a=20+k,b=2+k%8,c=3+k%8,x=20+k,m=3+k%7,n=2+k%6,z=20+k,step=4+k%8,inc=1+k%5;
+   tasks=[q('Order of operations','Solve without a calculator',[a+' + '+b+' × '+c+' = ?'],a+b*c,'Multiply first: '+b+' × '+c+' = '+b*c+'. Then add '+a+'.','Multiplication comes first.'),q('Missing number','Which number replaces the question mark?',['? × '+m+' + '+n+' = '+(x*m+n)],x,'Subtract '+n+', then divide by '+m+'. Answer '+x+'.','Undo the addition first.'),q('Growing gaps','Find the next number',[z,z+step,z+2*step+inc,z+3*step+3*inc,'?'],z+4*step+6*inc,'The differences grow by '+inc+' each time; next add '+(step+3*inc)+'.','Look at the gaps.','cards')]
+  }
+ }
  // Rotate the set within each difficulty, without changing its level.
  const order=d%3;tasks=tasks.slice(order).concat(tasks.slice(0,order));
  const rounds=tasks.map((r,i)=>{
@@ -335,11 +349,11 @@ function prepareFutureShort(video){
  const hooks=[['Easy Math: Can You Get 3/3?','Quick Math Challenge','Three Easy Questions','Your 13-Second Math Test','Easy Mental Math','Can You Solve All 3?'],['Can You Do It in Your Head?','Mental Math: Beat the Timer','Three Mental Math Challenges','No Calculator Math Quiz','Can You Score 3/3?','Medium Math: 13 Seconds'],['Can You Solve This Without a Calculator?','Hard Math: Beat the Timer','Think Before You Answer','Three Tough Number Puzzles','Order of Operations Challenge','Hard Brain Teaser: Can You Get 3/3?']];
  const hook=rounds[0].board.items.join(', ');
  const title=hook+' | '+hooks[level][(d+slot)%6]+' #Shorts';
- const topicTags=level===0?['easy math','addition','subtraction','multiplication','basic arithmetic']:level===1?['two digit addition','two digit subtraction','multiplication challenge','mental arithmetic']:['order of operations','missing number puzzle','number sequence','PEMDAS','hard math challenge'];
+ const topicTags=level===0?['easy math','addition','subtraction',d>=31?'division':'multiplication','basic arithmetic']:level===1?(d>=31?['three digit addition','three digit subtraction','missing number puzzle','mental arithmetic']:['two digit addition','two digit subtraction','multiplication challenge','mental arithmetic']):['order of operations','missing number puzzle','number sequence','PEMDAS','hard math challenge'];
  const tags=['math puzzle','mental math','brain teaser','math challenge','puzzle shorts','gujiai',...topicTags];
  const hash=level===0?'#EasyMath #MentalMath':level===1?'#MentalMath #MathChallenge':'#BrainTeaser #NumberPuzzle';
  const endings=['Comment your score out of 3.','Which round made you think the longest?','Challenge a friend to beat your score.','Try all three before checking the solutions.','Were you able to get all three right?','Share your score below without spoiling the answers.'];
- const prompts=['Three quick arithmetic puzzles to sharpen your mental math.','Give your brain a short workout with two-digit arithmetic.','Put your number skills to the test with multi-step equations and a sequence.'];
+ const prompts=['Three quick arithmetic puzzles to sharpen your mental math.',d>=31?'Give your brain a short workout with mental arithmetic and a missing number.':'Give your brain a short workout with two-digit arithmetic.','Put your number skills to the test with multi-step equations and a sequence.'];
  const description='Can you solve '+hook+' before the timer runs out? '+prompts[level]+' Each round gives you 13 seconds, then shows the correct answer and the reasoning. Rounds today: '+rounds.map(r=>r.tag.toLowerCase()).join(', ')+'. '+endings[(d+slot)%endings.length]+'\n\n'+hash+' #MathPuzzle #Shorts';
  return {...video,rounds,cues:[],duration:60,meta:{title,description,tags},cfg:{...video.cfg,visualDesign:'varied-v1',visualSkin,visualRotateRounds:false,difficulty:labels[level]},skin:visualSkin}
 }
@@ -421,7 +435,7 @@ function vertical(canvas){
   rect(78,133,514,65,k.style==='ticket'?7:32,statusFill);
   label(status,335,166,35,solved?'#113d35':(k.style==='split'||k.style==='ticket'?'#ffffff':k.dark),480);
   multiline(r.q,335,257,42,k.fg,545,2);
-  const eq=r.board.kind==='lines'&&r.board.items.length===1?String(r.board.items[0]).match(/^\s*(\d+)\s*([+−–×*\-])\s*(\d+)\s*=\s*\?\s*$/):null;
+  const eq=r.board.kind==='lines'&&r.board.items.length===1?String(r.board.items[0]).match(/^\s*(\d+)\s*([+−–×÷*\-])\s*(\d+)\s*=\s*\?\s*$/):null;
   const answer=solved?r.answer:'?';
   function mathBoard(cx,cy){
    const [,a,op,b]=eq;

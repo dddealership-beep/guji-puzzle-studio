@@ -162,11 +162,11 @@ function resolveTime(day,hhmm){
 let token=storage.get('device',''),connected=false,handle='',busy=false,linkError='',remote=[],jobs=[],tracking,month=today().slice(0,7),chosen=today();
 let season=null;
 function seasonStatus(){
- const labels={active:'თვის განრიგი ჩართულია',starting:'განრიგი იტვირთება',waiting:'დაწყების მოლოდინში',review:'გადაამოწმე Zernio',retry:'სერვერი ხელახლა შეამოწმებს კავშირს',paused:'განრიგი შეჩერებულია',complete:'თვის პერიოდი დასრულდა'};
+ const labels={active:'4 თვის განრიგი ჩართულია',starting:'განრიგი იტვირთება',waiting:'დაწყების მოლოდინში',review:'გადაამოწმე Zernio',retry:'სერვერი ხელახლა შეამოწმებს კავშირს',paused:'განრიგი შეჩერებულია',complete:'თვის პერიოდი დასრულდა'};
  const ok=connected&&season&&season.zone===tz&&season.release===YearClub.release;
  const current=jobs.find(j=>j.at&&active(j)&&local(j.at).slice(0,10)>='2026-12-21');
- let detail=ok?(season.state==='review'?'ახალი ვიდეოების მომზადება შეჩერდა. შეამოწმე ბოლო პოსტები.':current?season.confirmed+' დაგეგმილი · '+local(current.at)+' · '+statusText(current):season.through?'დადასტურებულია '+season.confirmed+' ვიდეო · ბოლო '+local(season.through):'განრიგი 20 იანვარს სრულდება.'):'';
- if(ok&&Number.isInteger(season.refreshed))detail+=' · ახალი ვიზუალით '+season.refreshed+(season.refreshHeld?' · შესამოწმებელი '+season.refreshHeld:'');
+ let detail=ok?(season.state==='review'?'ახალი ვიდეოების მომზადება შეჩერდა. შეამოწმე ბოლო პოსტები.':current?season.confirmed+' დაგეგმილი · '+local(current.at)+' · '+statusText(current):season.through?'დადასტურებულია '+season.confirmed+' ვიდეო · ბოლო '+local(season.through):'განრიგი 20 აპრილს სრულდება.'):'';
+ if(ok&&Number.isInteger(season.refreshed))detail+=' · ახლო პერიოდში ახალი ვიზუალით '+season.refreshed+(season.refreshHeld?' · შესამოწმებელი '+season.refreshHeld:'');
  for(const key of ['yearState','calendarState']){
   const el=$(key);
   el.dataset.state=ok?season.state:'unknown';
@@ -441,7 +441,7 @@ function plan(start=dayAfter(today(),1),draft=null,long=false){
    if(!title||/[<>]/.test(title+description))throw Error('შეავსე სათაური. არ გამოიყენო < და > ნიშნები.');
    let prev=settings;const seen=new Set(),items=selected.map((day,i)=>{
     const at=resolveTime(day,time);
-    if(day>='2026-12-21'&&day<='2027-01-20'&&YearClub.slots.some(t=>Math.abs(Date.parse(day+'T'+t+'Z')-Date.parse(day+'T'+time+'Z'))<5*minutes))throw Error(dateLabel(day)+' · ეს დრო თვის განრიგშია. აირჩიე სხვა საათი.');
+    if(day>='2026-12-21'&&day<='2027-04-20'&&YearClub.slots.some(t=>Math.abs(Date.parse(day+'T'+t+'Z')-Date.parse(day+'T'+time+'Z'))<5*minutes))throw Error(dateLabel(day)+' · ეს დრო 4 თვის განრიგშია. აირჩიე სხვა საათი.');
     if(long&&Date.parse(at)<Date.now()+60*minutes)throw Error('გრძელ ვიდეოს მინიმუმ ერთი საათი დაუტოვე მოსამზადებლად.');
     if(events().some(j=>!['failed','cancelled'].includes(j.status)&&Math.abs(Date.parse(j.at)-Date.parse(at))<5*minutes))throw Error(dateLabel(day)+' — საათი დაკავებულია. აირჩიე სხვა დრო.');
     let conf={...settings},v=model;
