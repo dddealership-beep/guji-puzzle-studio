@@ -165,7 +165,8 @@ function seasonStatus(){
  const labels={active:'თვის განრიგი ჩართულია',starting:'განრიგი იტვირთება',waiting:'დაწყების მოლოდინში',review:'გადაამოწმე Zernio',retry:'სერვერი ხელახლა შეამოწმებს კავშირს',paused:'განრიგი შეჩერებულია',complete:'თვის პერიოდი დასრულდა'};
  const ok=connected&&season&&season.zone===tz&&season.release===YearClub.release;
  const current=jobs.find(j=>j.at&&active(j)&&local(j.at).slice(0,10)>='2026-12-21');
- const detail=ok?(season.state==='review'?'ახალი ვიდეოების მომზადება შეჩერდა. შეამოწმე ბოლო პოსტები.':current?season.confirmed+' დაგეგმილი · '+local(current.at)+' · '+statusText(current):season.through?'დადასტურებულია '+season.confirmed+' ვიდეო · ბოლო '+local(season.through):'განრიგი 20 იანვარს სრულდება.'):'';
+ let detail=ok?(season.state==='review'?'ახალი ვიდეოების მომზადება შეჩერდა. შეამოწმე ბოლო პოსტები.':current?season.confirmed+' დაგეგმილი · '+local(current.at)+' · '+statusText(current):season.through?'დადასტურებულია '+season.confirmed+' ვიდეო · ბოლო '+local(season.through):'განრიგი 20 იანვარს სრულდება.'):'';
+ if(ok&&Number.isInteger(season.refreshed))detail+=' · ახალი ვიზუალით '+season.refreshed+(season.refreshHeld?' · შესამოწმებელი '+season.refreshHeld:'');
  for(const key of ['yearState','calendarState']){
   const el=$(key);
   el.dataset.state=ok?season.state:'unknown';

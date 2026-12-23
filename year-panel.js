@@ -52,7 +52,7 @@ function toggle(){
 }
 function pickSlot(i){
  slot=i;halt();const original=book.items[day*4+i];
- const draft=slot&&day>=7&&day<31;
+ const draft=slot&&day>=3&&day<31;
  video=draft?YearClub.prepareFutureShort(original):original;
  Array.from(get('ySlots').children).forEach((el,k)=>el.setAttribute('aria-pressed',String(i===k)));
  canvas.width=slot?720:1280;canvas.height=slot?1280:720;canvas.className=slot?'portrait':'landscape';
@@ -84,10 +84,10 @@ function page(n){
  for(const v of book.items.slice(day*4,day*4+4)){
   const el=document.createElement('button');
   const label=document.createElement('b'),clock=document.createElement('time'),meta=document.createElement('small');
-  label.textContent=v.slot&&day>=7&&day<31?['','Very easy','Medium','Hard'][v.slot]:v.slot?v.rounds[0].tag:v.chapter;clock.textContent=v.time;
+  label.textContent=v.slot&&day>=3&&day<31?['','Very easy','Medium','Hard'][v.slot]:v.slot?v.rounds[0].tag:v.chapter;clock.textContent=v.time;
   meta.textContent=(v.slot?'Shorts':'ეპიზოდი')+'  ·  '+stamp(v.duration)+'   ·   '+v.rounds.length+' პაზლი';
-  if(v.originalTitle){label.textContent='Shorts · '+v.slot;meta.textContent='არსებული ვიდეო · კალენდარი';el.title=v.originalTitle}
-  el.append(clock,label,meta);el.onclick=()=>v.originalTitle?get('yCalendar').click():pickSlot(v.slot);get('ySlots').append(el)
+  if(v.originalTitle&&day<3){label.textContent='Shorts · '+v.slot;meta.textContent='არსებული ვიდეო · კალენდარი';el.title=v.originalTitle}
+  el.append(clock,label,meta);el.onclick=()=>v.originalTitle&&day<3?get('yCalendar').click():pickSlot(v.slot);get('ySlots').append(el)
  }
  pickSlot(day<6?0:slot)
 }
